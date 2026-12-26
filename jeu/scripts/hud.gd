@@ -3,6 +3,7 @@ extends Control
 ## Affichage de jeu. role : "pc" (tout), "tab" (tablette du tableau de bord VR), "msg" (messages VR).
 const CASSE := preload("res://scripts/casse.gd")
 const EVO := preload("res://scripts/evolutions.gd")
+const TOURNEE := preload("res://scripts/tournee.gd")
 var game: Game
 var rig: Rig
 var role := "pc"
@@ -33,7 +34,7 @@ func _draw() -> void:
 		"pc":
 			_splat_draw()
 			if game.over: _end()
-			else: _status(); _meute(Vector2(size.x * 0.5, 86.0 * S), 92.0, 118.0); _gauge(); _map(Vector2(170, 905) * S, 128.0 * S); _pops(); _messages(size.y * 0.30)
+			else: _status(); _meute(Vector2(size.x * 0.5, 86.0 * S), 92.0, 118.0); _vie(Vector2(size.x * 0.5, 186.0 * S), 620.0 * S, 18.0 * S, 34.0); _gauge(); _map(Vector2(170, 905) * S, 128.0 * S); _pops(); _messages(size.y * (0.385 if not game.running else (0.30 if game.boss == null or game.boss.wrecked else 0.345)))
 		"tab": _tab()
 		"msg": _messages(size.y * 0.34); if game.over: _end()
 
@@ -68,7 +69,13 @@ func _meute(c: Vector2, h: float, e: float) -> void:
 		if k.wrecked: # rayee de la liste
 			var d := Vector2(h * 0.30, h * 0.42) * S; for q in [1.0, -1.0]: draw_line(Vector2(x, c.y) - d * Vector2(q, 1), Vector2(x, c.y) + d * Vector2(q, 1), Color(1.0, 0.06, 0.04), h * 0.065 * S, true)
 		x += e * S
-const COURT := {"faucheuse": "FAUCHEUSE", "corbillard": "CORBILLARD", "glacier": "GLACIER", "tamponneuse": "TAMPON", "barbapapa": "À PAPA", "bolide": "BOZO"}
+const COURT := {"faucheuse": "FAUCHEUSE", "corbillard": "CORBILLARD", "glacier": "GLACIER", "tamponneuse": "TAMPON", "barbapapa": "À PAPA", "bolide": "BOZO", "bus": "LE BUS", "eboueur": "L'ÉBOUEUR", "depanneur": "DÉPANNEUR"}
+## ce qui reste au boss
+func _vie(o: Vector2, w: float, h: float, z: float) -> void:
+	var b: Car = game.boss; if b == null or b.wrecked or not game.running: return # avant le depart, sa place est prise par le nom de la course
+	var k := clampf(b.health * 0.01, 0.0, 1.0); draw_rect(Rect2(o.x - w * 0.5 - 4 * S, o.y - 4 * S, w + 8 * S, h + 8 * S), Color(0.03, 0.01, 0.02, 0.75)); draw_rect(Rect2(o.x - w * 0.5, o.y, w * k, h), Color(0.95, 0.10, 0.05).lerp(Color(1.0, 0.65, 0.1), k * 0.5))
+	for i in range(1, 10): draw_line(Vector2(o.x - w * 0.5 + w * i * 0.1, o.y), Vector2(o.x - w * 0.5 + w * i * 0.1, o.y + h), Color(0.03, 0.01, 0.02, 0.6), 2 * S)
+	txt(G.f_bold, Vector2(o.x, o.y + h + z * S), b.pname, z, CREAM, 1, 6)
 
 func _effects() -> Array:
 	var p := game.player; var o := []
@@ -128,6 +135,7 @@ func _messages(y: float) -> void:
 	var g := game; var X := size.x * 0.5
 	if not g.running and not g.over: # depart
 		var n := int(ceilf(g.count)); if n <= 3 and n > 0: var k := 1.0 + (g.count - floorf(g.count)) * 0.5; txt(G.f_title, Vector2(X, size.y * 0.52), str(n), (300 if role == "pc" else 190) * k, RED, 1, 14)
+	if not g.running and not g.over and not g.trn.is_empty(): txt(G.f_sign, Vector2(X, 218 * S if role == "pc" else y - 60 * S), "COURSE %d : %s" % [G.course + 1, g.trn.nom], 56 if role == "pc" else 46, Color(1, 0.8, 0.3), 1, 8); txt(G.f_ui, Vector2(X, 270 * S if role == "pc" else y - 14 * S), g.trn.txt, 34 if role == "pc" else 32, CREAM, 1, 6)
 	var small := y + (74 if role == "pc" else 66) * S
 	if g.running and g.player.down: # en panne : le temps de payer
 		var t := "%d" % ceilf(maxf(0.0, g.sursis)); txt(G.f_title, Vector2(X, y + (150 if role == "pc" else 90) * S), t, (190 if role == "pc" else 130) * (1.0 + 0.25 * fposmod(g.sursis, 1.0)), Color(1.0, 0.12, 0.06), 1, 12); txt(G.f_sign, Vector2(X, y + (215 if role == "pc" else 140) * S), ("[RETOUR ARRIÈRE] : PAYER LE DÉPANNEUR" if not G.vr else "B : PAYER LE DÉPANNEUR") if g.credits >= g.prix_panne() else "PAS DE QUOI PAYER LE DÉPANNEUR", 40 if role == "pc" else 34, CREAM, 1, 8)
@@ -138,7 +146,7 @@ func _messages(y: float) -> void:
 	if g.over: return
 	var big = null
 	for m in g.msgs: if m.big: big = m
-	if big: var a: float = big.a; var k := (1.0 + 0.7 * exp(-a * 14.0)) * (_tient(G.f_title, big.t, 118.0, 940.0) if role == "pc" else 1.0); txt(G.f_title, Vector2(X, y), big.t, (118 if role == "pc" else 84) * k, Color(big.c, 1.0 - clampf((a - 1.4) * 1.7, 0, 1)), 1, 12)
+	if big: var a: float = big.a; var k := (1.0 + 0.7 * exp(-a * 14.0)) * (_tient(G.f_title, big.t, 118.0, 940.0) if role == "pc" else _tient(G.f_title, big.t, 84.0, size.x / S * 0.94)); txt(G.f_title, Vector2(X, y), big.t, (118 if role == "pc" else 84) * k, Color(big.c, 1.0 - clampf((a - 1.4) * 1.7, 0, 1)), 1, 12)
 	if role == "pc": # en colonne a gauche : le milieu de l'ecran reste libre pour voir la casse
 		small = 228.0 * S
 		for m in g.msgs: if not m.big: txt(G.f_sign, Vector2(48.0 * S, small), m.t, 30.0 * _tient(G.f_sign, m.t, 30.0, 450.0), Color(m.c, 1.0 - clampf((m.a - 1.9) * 1.6, 0, 1)), 0, 7); small += 42.0 * S
@@ -146,7 +154,8 @@ func _messages(y: float) -> void:
 	if g.combo > 1: txt(G.f_title, Vector2(size.x * (0.86 if role == "pc" else 0.5), size.y * (0.46 if role == "pc" else 0.70)), "x%d" % g.combo, 90 + 8 * mini(g.combo, 10), Color(1, 0.75 - 0.06 * mini(g.combo, 10), 0.1, clampf(g.combo_t, 0, 1)), 1, 10)
 
 func _tab() -> void:
-	var g := game; var p := g.player; _map(Vector2(132, 236) * S, 104 * S); _meute(Vector2(size.x * 0.5, 62 * S), 74.0, 136.0)
+	var g := game; var p := g.player; _map(Vector2(132, 236) * S, 104 * S); _meute(Vector2(size.x * 0.5, 62 * S), 74.0, 136.0); var bo: bool = g.boss != null and not g.boss.wrecked
+	if bo: var bw := size.x - 60 * S; draw_rect(Rect2(30 * S, 129 * S, bw, 12 * S), Color(0.10, 0.05, 0.06)); draw_rect(Rect2(30 * S, 129 * S, bw * g.boss.health * 0.01, 12 * S), Color(0.95, 0.10, 0.05))
 	var x := 268.0 * S; var y := 190.0 * S
 	for r in [["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1]], ["PIÉTONS", _fmt(g.kills)], ["CRÉDITS", _fmt(g.credits)]]: txt(G.f_ui, Vector2(x, y), r[0], 40, LAB); txt(G.f_bold, Vector2(size.x - 218 * S, y), r[1], 52, CREAM, 2); y += 62 * S
 	CASSE.dessine(self, p, Vector2(size.x - 104 * S, 262 * S), 250 * S, g.time); var B := [["NITRO", (100.0 if p.free_nitro > 0 else p.nitro), Color(0.15, 0.65, 1.0)]]; if p.evo.has("corne"): B.append(["CORNE", 100.0 * (1.0 - p.corne_t / EVO.REPOS[p.evo.corne - 1]), Color(1.0, 0.75, 0.2)])
@@ -159,12 +168,18 @@ func _tab() -> void:
 func _end() -> void:
 	var r: Dictionary = game.result; var X := size.x / 2; var k := clampf(r.t * 1.5, 0, 1); if role == "pc": draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.0, 0.01, 0.62 * k))
 	var y := size.y * (0.20 if role == "pc" else 0.24); txt(G.f_title, Vector2(X, y), r.title, 128 if role == "pc" else 78, (Color(1, 0.78, 0.2) if r.win else RED), 1, 12); var ch: bool = not G.cfg.choix.is_empty()
-	var suite := ("ENTRÉE : CHOISIR TON ÉVOLUTION" if ch else "ENTRÉE : REJOUER        ÉCHAP : MENU") if role == "pc" else ("A : CHOISIR TON ÉVOLUTION" if ch else "A : REJOUER   MENU : QUITTER")
-	if role != "pc": txt(G.f_bold, Vector2(X, y + 60 * S), "%s   %s CRÉDITS" % [_rang(game.place), _fmt(game.earned)], 36, CREAM, 1, 6); txt(G.f_bold, Vector2(X, y + 112 * S), suite, 38, Color(1, 0.8, 0.3) if ch else CREAM, 1, 6); return
+	var tr: bool = not game.trn.is_empty(); var go := "CHOISIR TON ÉVOLUTION" if ch else ("REJOUER" if not tr else ("CHAMPIONNAT" if r.win else "RÉESSAYER"))
+	var suite := (("ENTRÉE : %s" % go) + ("" if ch else "        ÉCHAP : MENU")) if role == "pc" else (("A : %s" % go) + ("" if ch else "   MENU : QUITTER")); var gain := _gain(r)
+	if role != "pc": txt(G.f_bold, Vector2(X, y + 60 * S), "%s   %s CRÉDITS" % [_rang(game.place), _fmt(game.earned)], 36, CREAM, 1, 6); txt(G.f_bold, Vector2(X, y + 162 * S), gain, 34, Color(1, 0.8, 0.2), 1, 6); txt(G.f_bold, Vector2(X, y + 112 * S), suite, 38, Color(1, 0.8, 0.3) if ch else CREAM, 1, 6); return
 	txt(G.f_sign, Vector2(X, y + 66 * S), r.sub, 34, CREAM, 1, 6); y += 154 * S
 	for q in [["Place", "%s sur %d" % [_rang(game.place), game.cars.size()]], ["Adversaires détruits par toi", str(game.wrecks)], ["Piétons écrasés (bonus)", _fmt(game.kills)], ["Meilleur enchaînement", "x%d" % game.best_combo], ["Prime de place", _fmt(r.bonus)], ["Crédits gagnés", _fmt(game.earned)]]: _plate(Rect2(X - 380 * S, y - 40 * S, 760 * S, 56 * S)); txt(G.f_ui, Vector2(X - 340 * S, y), q[0], 36, LAB); txt(G.f_bold, Vector2(X + 340 * S, y), q[1], 42, CREAM, 2); y += 66 * S
-	y += 22 * S
+	y += 22 * S; if gain != "": txt(G.f_title, Vector2(X, y), gain, 60 * _tient(G.f_title, gain, 60, 1500.0), Color(1, 0.8, 0.2), 1, 8); y += 58 * S
 	if r.evo > 0: txt(G.f_title, Vector2(X, y), "ÉVOLUTION GAGNÉE !" if r.evo == 1 else "%d ÉVOLUTIONS GAGNÉES !" % r.evo, 62 * (1.0 + 0.04 * sin(r.t * 6.0)), Color(1, 0.8, 0.2), 1, 8); y += 56 * S
 	txt(G.f_ui, Vector2(X, y), "%sProchaine évolution : une victoire, ou encore %d adversaire%s à détruire." % ["Nouveau record !  " if r.rec else "", EVO.EPAVES - G.cfg.pieces, "s" if EVO.EPAVES - G.cfg.pieces > 1 else ""], 30, CREAM, 1, 6)
 	txt(G.f_bold, Vector2(X, size.y * 0.93), suite, 40, Color(1, 0.8, 0.3) if ch else CREAM, 1, 6); txt(G.f_ui, Vector2(X, size.y * 0.93 + 42 * S), "PARTIE %d ENREGISTRÉE" % G.cfg.partie, 26, LAB, 1, 5)
+func _gain(r: Dictionary) -> String: ## ce que le championnat vient de donner
+	if game.trn.is_empty(): return ""
+	if r.prise != "": return "%s EST À TOI !" % G.SPECS[r.prise].nom
+	if not r.suite: return ""
+	return "CHAMPION ! TOUTE LA TOURNÉE EST À TOI" if TOURNEE.faites() == TOURNEE.COURSES.size() else ("ÉTAPE %d TERMINÉE" % ((G.course + 1) / 3) if G.course % 3 == 2 else "COURSE %d OUVERTE" % (G.course + 2))
 func _rang(n: int) -> String: return "1er" if n == 1 else "%de" % n

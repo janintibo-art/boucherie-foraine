@@ -5,6 +5,7 @@ uniform bool goutte = true;
 uniform sampler2D toit : filter_nearest, repeat_disable; // hauteur de ce qui couvre chaque metre carre
 uniform vec3 vcam = vec3(0.0); // vitesse de la camera : la pluie file vers le pare-brise
 uniform float force = 1.0;
+uniform vec3 couleur = vec3(0.50, 0.66, 0.88);
 uniform float pres = 0.7; // distance sous laquelle les gouttes disparaissent (plus grande dans la voiture)
 varying float al;
 float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
@@ -21,5 +22,5 @@ void vertex() {
 }
 void fragment() {
 	float a; if (goutte) { a = (1.0 - abs(UV.x * 2.0 - 1.0)) * smoothstep(0.0, 0.3, UV.y) * smoothstep(1.0, 0.8, UV.y); } else { vec2 u = vec2(abs(UV.x * 2.0 - 1.0), 1.0 - UV.y); float cr = smoothstep(0.24, 0.0, abs(u.y - 0.10 - 0.75 * u.x * (1.0 - 0.45 * u.x))) * smoothstep(1.0, 0.55, u.x); a = cr * 0.55 + 0.9 * smoothstep(0.17, 0.0, length((u - vec2(0.78, 0.86)) * vec2(1.0, 0.8))) + 0.7 * smoothstep(0.13, 0.0, u.y) * smoothstep(1.0, 0.4, u.x); }
-	ALBEDO = vec3(0.50, 0.66, 0.88) * 0.85 * force; ALPHA = clamp(a * al * 0.4, 0.0, 1.0); // la forme est dans ALPHA : la brume s'ajoute sinon a tout le rectangle
+	ALBEDO = couleur * 0.85 * force; ALPHA = clamp(a * al * 0.4 * force, 0.0, 1.0); // la forme est dans ALPHA : la brume s'ajoute sinon a tout le rectangle
 }

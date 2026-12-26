@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode shadows_disabled;
+uniform float courant = 1.0; // coupure de courant : tournee.gd
 uniform vec4 color : source_color = vec4(0.1, 1.0, 0.9, 1.0);
 uniform float energy = 5.0;
 uniform float chase = 0.0;    // ampoules qui defilent
@@ -20,6 +21,6 @@ void vertex() {
 void fragment() {
 	float f = pow(clamp(dot(NORMAL, VIEW), 0.0, 1.0), 1.5);
 	ALBEDO = color.rgb * 0.25;
-	EMISSION = mix(color.rgb, vec3(1.0), 0.30 * f) * energy * k;
+	EMISSION = mix(color.rgb, vec3(1.0), 0.30 * f) * energy * k * courant;
 	ROUGHNESS = 0.3;
 }

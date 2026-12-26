@@ -10,10 +10,10 @@ static func _ecart(a: Car, b: Car, n: int) -> int: return posmod(b.ti - a.ti + n
 static func _proie(c: Car, g: Node, portee: float) -> Car:
 	var best: Car = null; var bs := -1e9; var n: int = c.world.track.size(); var d0: int = G.cfg.difficulte
 	for o: Car in g.cars:
-		if o == c or o.wrecked or o.down and o == g.player: continue
+		if o == c or o.wrecked or o.down and o == g.player or c.ai.get("clan", false) and o != g.player: continue
 		var d := c.global_position.distance_to(o.global_position); if d > portee or (d > 40.0 and absi(_ecart(c, o, n)) > (85 if g.duel else 45)): continue
 		var s := randf() * 22.0 - d * 0.55 + (100.0 - o.health) * 0.22
-		if o == g.player: s += [-16.0, 0.0, 12.0][d0]
+		if o == g.player: s += [-16.0, 0.0, 12.0][d0] + c.ai.get("haine", 0.0)
 		if o == c.last_by and g.time - c.last_by_t < 9.0: s += 18.0
 		if s > bs: bs = s; best = o
 	return best

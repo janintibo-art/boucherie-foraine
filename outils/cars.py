@@ -1,5 +1,6 @@
 import sys,os; sys.path.insert(0,os.path.dirname(__file__))
 from common import *
+from boss import DECO
 from scipy.interpolate import PchipInterpolator as PI
 # stations: y, zb, zw, zs, zc, wb, ww, ws   (avant = +y)
 CARS={
@@ -12,9 +13,16 @@ CARS={
 'tamponneuse':dict(st=[(-1.75,.34,.55,.80,.86,.60,.72,.55),(-1.6,.26,.55,.90,.98,.82,.95,.76),(-.9,.24,.55,.95,1.05,.94,1.08,.90),(0,.24,.55,.88,.92,.98,1.10,.94),(.9,.24,.55,.86,.98,.92,1.06,.84),(1.5,.28,.52,.74,.86,.74,.88,.62),(1.72,.36,.50,.62,.70,.52,.66,.42)],
   cab=dict(y0=.35,y1=-1.1,ry0=.05,ry1=-.85,w=.80,rw=.62,z=.90,zr=1.42,split=[0,1]),wheels=(1.02,-1.05,.86,.34,.34),wt='muscle',w=(.28,.30),deco='bumper'),
 'barbapapa':dict(st=[(-2.5,.95,1.25,1.55,1.55,.86,.94,.90),(-2.4,.88,1.25,1.58,1.58,.90,.98,.93),(-.6,.85,1.25,1.55,1.56,.90,.98,.93),(.7,.85,1.25,1.55,1.60,.90,.98,.90),(1.9,.90,1.22,1.50,1.58,.88,.97,.84),(2.35,.98,1.2,1.40,1.46,.80,.88,.74)],
-  cab=dict(y0=.80,y1=-.85,ry0=.25,ry1=-.75,w=.88,rw=.70,z=1.55,zr=2.12,split=[0,1]),wheels=(1.55,-1.55,1.02,.68,.68),wt='monster',w=(.52,.52),deco='monster'),
+  cab=dict(y0=.80,y1=-.85,ry0=.25,ry1=-.75,w=.88,rw=.70,z=1.55,zr=2.12,split=[0,1]),wheels=(1.55,-1.55,1.02,.68,.68),wt='monster',w=(.52,.52),deco='monster',haut=.95),
 'bolide':dict(st=[(-1.95,.40,.60,.72,.74,.60,.70,.55),(-1.75,.30,.62,.92,1.02,.76,.88,.68),(-1.0,.24,.62,1.02,1.22,.84,.96,.78),(-.2,.22,.6,.94,1.04,.84,.94,.80),(.6,.22,.6,.90,1.0,.84,.94,.74),(1.4,.26,.58,.84,.98,.78,.88,.58),(1.85,.36,.56,.68,.76,.6,.70,.42)],
   cab=dict(y0=.55,y1=-1.15,ry0=.10,ry1=-.60,w=.78,rw=.60,z=.98,zr=1.52,split=[0,.62,.68,1]),wheels=(1.2,-1.2,.82,.34,.40),wt='classic',w=(.22,.34),deco='clown'),
+# vehicules des boss : sol = hauteur du plancher, haut = caisse au-dessus des roues, boite = volume solide en plus (y0,y1,demi-largeur,z0,z1)
+'bus':dict(st=[(-3.15,.50,.85,1.24,1.26,.95,1.06,1.02),(-3.05,.42,.85,1.30,1.31,1.02,1.12,1.06),(-1.0,.40,.85,1.30,1.31,1.03,1.13,1.07),(1.2,.40,.85,1.30,1.32,1.02,1.13,1.06),(2.0,.42,.85,1.26,1.40,.98,1.10,.94),(2.75,.46,.82,1.20,1.36,.92,1.03,.80),(3.05,.54,.80,1.08,1.22,.84,.94,.70)],
+  cab=dict(y0=1.95,y1=-3.02,ry0=1.72,ry1=-2.96,w=1.07,rw=.99,z=1.29,zr=2.55,split=[0,.13,.155,.27,.295,.41,.435,.55,.575,.69,.715,.83,.855,1.0]),wheels=(2.18,-1.85,.96,.47,.47),wt='camion',w=(.30,.34),deco='bus',sol=.80),
+'eboueur':dict(st=[(-2.95,.62,.80,.98,1.00,.70,.80,.74),(-2.85,.56,.80,1.00,1.02,.78,.88,.80),(.70,.54,.80,1.00,1.02,.86,.96,.84),(1.05,.50,.90,1.36,1.38,1.00,1.10,1.04),(1.6,.48,.90,1.42,1.43,1.02,1.13,1.07),(2.75,.48,.88,1.38,1.40,1.00,1.11,1.02),(2.95,.56,.86,1.28,1.32,.92,1.03,.94)],
+  cab=dict(y0=2.80,y1=1.10,ry0=2.62,ry1=1.14,w=1.08,rw=1.00,z=1.40,zr=2.46,split=[.03,.60,.68,1]),wheels=(1.86,-1.75,.96,.50,.50),wt='camion',w=(.32,.44),deco='benne',sol=.86,boite=(.92,-3.05,1.13,1.02,2.84)),
+'depanneur':dict(st=[(-3.05,1.02,1.20,1.38,1.40,.88,.96,.92),(-2.95,.94,1.20,1.42,1.43,.94,1.02,.97),(-.95,.90,1.22,1.44,1.45,.95,1.03,.97),(-.6,.88,1.25,1.60,1.62,.96,1.05,.99),(.9,.88,1.25,1.60,1.63,.96,1.05,.96),(2.2,.92,1.24,1.56,1.66,.94,1.02,.86),(2.70,1.0,1.22,1.44,1.52,.84,.92,.76)],
+  cab=dict(y0=1.02,y1=-.72,ry0=.58,ry1=-.66,w=.95,rw=.80,z=1.60,zr=2.36,split=[0,.70,.76,1]),wheels=(1.78,-1.78,1.10,.72,.72),wt='monster',w=(.56,.60),deco='crane',haut=1.02,boite=(-1.55,-3.0,.30,1.45,2.9)),
 }
 def loft(c,ny=72):
     S=np.array(c['st']); ys=np.unique(np.concatenate([np.linspace(S[0,0],S[-1,0],ny),S[:,0]])); F=[PI(S[:,0],S[:,k]) for k in range(1,8)]
@@ -107,7 +115,7 @@ def wheel(kind,r,w):
     m='chrome' if kind!='monster' else 'neon2'
     b.lathe([(rr,-h*.8),(rr*.97,-h*.6),(rr*.9,-h*.2),(rr*.9,h*.3),(rr*.96,h*.75),(rr+.01,h*.9),(rr+.02,h*.8)],'metal',N,'X')
     b.lathe([(rr*.92,h*.25),(rr*.5,h*.1),(.0,h*.1)],'dark',N,'X')
-    ns={'muscle':5,'classic':16,'monster':8}[kind]
+    ns={'muscle':5,'classic':16,'monster':8,'camion':10}[kind]
     for i in range(ns):
         R=rot('X',360*i/ns)
         if kind=='classic': b.cyl(R@Vector((h*.75,0,rr*.22)),R@Vector((h*.62,.02,rr*.93)),.009,'chrome',n=6)
@@ -120,7 +128,7 @@ def wheel(kind,r,w):
         b.cyl((h*.9,0,0),(h*.9+.16,0,0),.035,'metal',r2=.0,n=10)
     o=b.obj('wheel'); autosmooth(o,40); return o
 def interior(c):
-    k=c['cab']; z=k['z']; y0=k['y0']; zf=float(PI([s[0] for s in c['st']],[s[1] for s in c['st']])(0))+.06; b=MB()
+    k=c['cab']; z=k['z']; y0=k['y0']; zf=float(PI([s[0] for s in c['st']],[s[1] for s in c['st']])(0))+.06; zf=c.get('sol',zf); b=MB()
     wi=k['w']-.10; yb=max(k['y1'],y0-1.95); seat_y=y0-1.18
     b.box((0,(y0+yb)/2+.1,zf),(wi*2,y0-yb+.25,.03),'dark'); 
     for s in(-1,1): b.box((s*(wi+.02),(y0+yb)/2,(zf+z)/2-.02),(.03,y0-yb,z-zf-.08),'leather',bev=.01)
@@ -149,7 +157,7 @@ def interior(c):
     e=bpy.data.objects.new('eye',None); e.location=(dx,seat_y-.06,min(k['zr']-.13,zf+1.02)); bpy.context.collection.objects.link(e)
     return [o,sw,gg,e]
 def driver(c):
-    k=c['cab']; y=k['y0']-1.22; dx=-.36; zf=float(PI([s[0] for s in c['st']],[s[1] for s in c['st']])(0))+.06; b=MB(); top=min(k['zr']-.2,zf+1.0)
+    k=c['cab']; y=k['y0']-1.22; dx=-.36; zf=float(PI([s[0] for s in c['st']],[s[1] for s in c['st']])(0))+.06; zf=c.get('sol',zf); b=MB(); top=min(k['zr']-.2,zf+1.0)
     b.sph((dx,y,zf+.5),(.21,.15,.32),'yellow',18); b.sph((dx,y+.01,top),(.115,.13,.14),'white',18); b.sph((dx,y+.135,top-.01),.032,'red',10)
     for s in(-1,1):
         b.sph((dx+s*.045,y+.115,top+.04),.024,'black',8); b.sph((dx+s*.12,y-.03,top+.03),.085,'red',10)
@@ -157,7 +165,7 @@ def driver(c):
     b.lathe([(.14,top-.19),(.24,top-.21),(.25,top-.18),(.14,top-.15)],'white',20,c=(dx,y,0))
     o=b.obj('driver'); autosmooth(o,60); return o
 def lights(b,bt,c,F):
-    S=c['st']; yf=S[-1][0]; yr=S[0][0]; wf=S[-1][7]; zf=(S[-1][2]+S[-1][3])/2+.03; big=.125 if c['deco'] in('hearse','clown','icecream') else .095
+    S=c['st']; yf=S[-1][0]; yr=S[0][0]; wf=S[-1][7]; zf=(S[-1][2]+S[-1][3])/2+.03; big=.125 if c['deco'] in('hearse','clown','icecream','bus','crane') else .095
     for s in(-1,1):
         x=s*(S[-1][6]-big-.05)
         b.lathe([(big+.03,-.08),(big+.03,.05),(big+.012,.065),(big,.05)],'chrome',24,'Y',c=(x,yf,zf)); b.lathe([(big,.05),(big*.6,.075),(0,.085)],'headlight',20,'Y',c=(x,yf,zf))
@@ -177,7 +185,8 @@ def deco(c,F):
         b.tube([(s*(ww(0)-.05),wf-rf-.18,zb+.02),(s*(ww(0)+.05),wf-rf-.3,zb+.02),(s*(ww(0)+.05),wr+rr+.32,zb+.02),(s*(ww(0)+.13),wr+rr+.16,zb+.05)],.05,'chrome',n=12)
     fb=MB(); rb=MB()
     zb=S[-1][1]; W=S[-1][6]
-    if d in('muscle','monster'):
+    if d in DECO: out+=DECO[d](c,b,fb,rb,k,yf,yr,ww,zc)
+    elif d in('muscle','monster'):
         # lame de chasse-victimes en V
         z0=zb-(.14 if d=='muscle' else .35); H=.42 if d=='muscle' else .62
         for s in(-1,1):
@@ -293,7 +302,7 @@ def build(name):
     cut=[]
     for y,r in((wf,rf),(wr,rr)):
         for s in(-1,1):
-            q=MB(); q.cyl((s*(tx-.34 if name!='barbapapa' else .52),y,r),(s*2,y,r),r*1.17,'dark',n=40); cut.append(q.obj('cut'))
+            q=MB(); q.cyl((s*(tx-.34 if not c.get('haut') else .52),y,r),(s*2,y,r),r*(1.17 if c['wt']!='monster' or name=='barbapapa' else 1.12),'dark',n=40); cut.append(q.obj('cut'))
     parts=[]
     for n,f in reg.items():
         if len(f)<8: continue
@@ -323,7 +332,7 @@ def build(name):
     b=MB()
     for y,r,w in((wf,rf,c['w'][0]),(wr,rr,c['w'][1])):
         for s in(-1,1):
-            x=float(F[5](y)) if name!='barbapapa' else .95
+            x=c.get('haut') or float(F[5](y))
             b.lathe([(r*1.17,s*(tx-.36)),(r*1.17,s*(x-.02))],'black',24,'X',c=(0,y,r),arc=1)
             A=np.linspace(math.radians(-4),math.radians(184),25); vs=[];fs=[]
             pr=[(1.15,-.10),(1.15,.05),(1.18,.075),(1.24,.06),(1.29,-.04)]
@@ -339,7 +348,7 @@ def build(name):
     return c,parts,[w,w2]
 OUT=os.path.join(os.path.dirname(__file__),'../jeu/assets/cars'); os.makedirs(OUT,exist_ok=True)
 import json as _j
-_j.dump({n:dict(wheels=c['wheels'],w=c['w'],y=[c['st'][0][0],c['st'][-1][0]],hw=max(s[6] for s in c['st']),zb=min(s[1] for s in c['st']),zs=max(s[3] for s in c['st']),cab=[c['cab']['y0'],c['cab']['y1'],c['cab']['ry0'],c['cab']['ry1'],c['cab']['w'],c['cab']['rw'],c['cab']['zr']]) for n,c in CARS.items()},open(OUT+'/cars.json','w'))
+_j.dump({n:dict(wheels=c['wheels'],w=c['w'],y=[c['st'][0][0],c['st'][-1][0]],hw=max(s[6] for s in c['st']),zb=min(s[1] for s in c['st']),zs=max(s[3] for s in c['st']),cab=[c['cab']['y0'],c['cab']['y1'],c['cab']['ry0'],c['cab']['ry1'],c['cab']['w'],c['cab']['rw'],c['cab']['zr']],**({'boite':c['boite']} if 'boite' in c else {})) for n,c in CARS.items()},open(OUT+'/cars.json','w'))
 names=sys.argv[1].split(',') if len(sys.argv)>1 else list(CARS)
 for n in ([] if names==['json'] else names):
     c,parts,(w,w2)=build(n); export(f'{OUT}/{n}.glb')
@@ -353,3 +362,4 @@ for n in ([] if names==['json'] else names):
         for m in bpy.data.materials:
             if m.name=='glass': m.node_tree.nodes; b=next(x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED'); b.inputs['Alpha'].default_value=.35
         render(APERCU+f'/r_{n}.png',cam=(4.2,6.2,2.4),tgt=(0,.1,.7),res=(800,450),samples=16)
+        if c['deco'] in DECO: render(APERCU+f'/r_{n}2.png',cam=(-5.6,-6.4,3.0),tgt=(0,-.2,1.2),lens=40,res=(800,450),samples=16)

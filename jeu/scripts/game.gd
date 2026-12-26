@@ -2,6 +2,8 @@ class_name Game
 extends Node3D
 ## Regles : le dernier vehicule qui roule gagne. Les pietons, les portes et les cascades ne sont que des bonus : ils donnent des credits, et les credits paient les reparations.
 const EVO := preload("res://scripts/evolutions.gd")
+const TOURNEE := preload("res://scripts/tournee.gd")
+const BOSS := preload("res://scripts/boss.gd")
 const PRIMES := [8000, 4000, 2500, 1500, 800, 400] ## selon la place
 const GIFTS := [
 	["NITRO À VOLONTÉ", 12, true], ["RÉPARATION EXPRESS", 10, true], ["CHAR D'ASSAUT", 8, true], ["FOULE EN TRANSE", 8, true], ["GROSSES TÊTES", 7, true], ["GÉNÉRATRICE FOLLE", 10, true],
@@ -42,6 +44,8 @@ var _rep_son := 0.0
 var _reste := 0.0
 var duel := false
 var place := 6
+var trn := {} ## course du championnat (tournee.gd), vide en course libre
+var boss: Car
 var _tesla := 0.0
 var _ring_side := 0.0
 var _slow := 0.0
@@ -51,15 +55,18 @@ var _air := 0.0
 var _spin := 0.0
 
 func start(kind: String) -> void:
-	time = 0.0; duree = 0.0; credits = [3000, 1500, 500][G.cfg.difficulte]; var n := world.track.size(); var names := G.CARS.filter(func(x): return x != kind); names.shuffle()
+	time = 0.0; duree = 0.0; credits = [3000, 1500, 500][G.cfg.difficulte]; var n := world.track.size(); var names := G.CARS.slice(0, G.BASE).filter(func(x): return x != kind); names.shuffle()
+	trn = TOURNEE.course(); var q := trn; if not q.is_empty(): credits += 1000 * (1 + G.course / 3) # de quoi reparer des les premiers coups
+	var k := TOURNEE.tour_k() if not q.is_empty() else 1.0; var nb: int = q.get("n", 5); if q.has("boss"): names.insert(nb, q.boss); nb += 1
 	start_pos = world.track[n - 12]
-	for i in 6:
-		var pl := i == 5; var c := Car.new(); c.setup(kind if pl else names[i], pl, world, fx, self, EVO.portees(kind) if pl else EVO.rival(G.cfg.difficulte)); var ti: int = n - 5 - i * 3 / 2 * 2; add_child(c)
+	for i in nb + 1:
+		var pl := i == nb; var bo: bool = not pl and q.has("boss") and i == nb - 1; var c := Car.new(); c.setup(kind if pl else names[i], pl, world, fx, self, EVO.portees(kind) if pl else (TOURNEE.KITS[q.boss] if bo else EVO.rival(G.cfg.difficulte, q.get("kit", 0)))); var ti: int = n - 5 - i * 3 / 2 * 2; add_child(c)
 		var s: float = (3.1 if i % 2 == 0 else -3.1); var P: Vector3 = world.track[ti] + world.tdir[ti].cross(Vector3.UP) * s; P.y = world.height(P.x, P.z) + 0.12
 		c.teleport(Transform3D(Basis.looking_at(world.tdir[ti]), P)); c.ti = ti; cars.append(c); c.ghost = 0.0; c.locked = true
 		if pl: player = c
-		else: Ai.init(c, [0.30, 0.55, 0.8][G.cfg.difficulte] * randf_range(0.7, 1.3), [0.35, 0.65, 1.0][G.cfg.difficulte] * randf_range(0.8, 1.1))
-	crowd.start([240, 320, 400][G.cfg.difficulte], [150, 210, 270, 330][G.cfg.qualite] if not G.vr else [110, 150, 180, 220][G.cfg.qualite])
+		else: Ai.init(c, [0.30, 0.55, 0.8][G.cfg.difficulte] * randf_range(0.7, 1.3), [0.35, 0.65, 1.0][G.cfg.difficulte] * randf_range(0.8, 1.1)); c.dur = q.get("dur", 1.0) * k; c.ai.aggr *= q.get("envie", 1.0); c.ai["clan"] = q.get("clan", false); c.ai["haine"] = q.get("haine", 0.0); if q.has("boss"): c.ai.aggr *= 0.55 # les sbires laissent de la place au boss
+		if bo: boss = c; BOSS.init(c); c.ai.aggr = maxf(c.ai.aggr, 0.75); c.ai.skill = maxf(c.ai.skill, 0.75)
+	place = cars.size(); crowd.start(int([240, 320, 400][G.cfg.difficulte] * q.get("foule", 1.0)), [150, 210, 270, 330][G.cfg.qualite] if not G.vr else [110, 150, 180, 220][G.cfg.qualite])
 	_gifts(); _gates()
 	_anthem = AudioStreamPlayer.new(); _anthem.stream = G.snd("foule", true); _anthem.bus = "Effets"; _anthem.volume_db = -13.0; add_child(_anthem); _anthem.play()
 
@@ -97,6 +104,8 @@ func on_kill(car: Car, p: Vector3, sp: float, how: String, l: Vector3) -> void:
 	elif pl.evo.has("scies"): t = ["EN RONDELLES", "SCIÉ EN DEUX", "HACHÉ MENU"][randi() % 3]; v = int(60 * (1.0 + EVO.LISTE.scies[3][pl.evo.scies - 1][0] * 0.01))
 	elif sp > 40.0: t = "À PLEINE BALLE"; v = 110
 	else: t = world.eclats[randi() % world.eclats.size()]
+	if pl.kind == "bus": v = int(v * 1.5)
+	elif pl.kind == "eboueur": pl.soigne(0.8)
 	v = int(v * minf(1.0 + (combo - 1) * 0.5, 6.0)); credits += v; earned += v; pl.nitro = minf(100.0, pl.nitro + 3.0)
 	var der: Dictionary = pops[-1] if pops.size() > 0 else {} # meme mort en rafale : une seule ligne, "x3"
 	if der.get("n", "") == t and der.a < 0.5: der.c += 1; der.v += v; der.a = 0.0; der.k = combo; der.t = "%s x%d +%d" % [t, der.c, der.v]; der.p = der.p.lerp(p + Vector3.UP * 2.0, 0.35)
@@ -116,8 +125,9 @@ func vivants() -> int:
 ## combien un choc use : le temps passe, la ferraille fatigue, et la course finit toujours par finir
 func usure_k(v: Car, o: Car) -> float:
 	var k := (1.0 + maxf(0.0, duree - 200.0) / 170.0) * (1.4 if duel else 1.0); var d: int = G.cfg.difficulte
-	if v == player: return k * ([0.42, 0.64, 0.95][d] if o else [0.32, 0.46, 0.68][d])
-	if o == player: return k * [1.45, 1.20, 1.0][d]
+	if v == player: return k * trn.get("force", 1.0) * (TOURNEE.tour_k() if not trn.is_empty() else 1.0) * ([0.42, 0.64, 0.95][d] if o else [0.32, 0.46, 0.68][d])
+	k /= v.dur; if o == player: return k * [1.45, 1.20, 1.0][d]
+	if v.boss: return k * 0.12 # il est pour le joueur, pas pour les murs ni pour ses sbires
 	return k * (lerpf(0.55, 1.5, clampf(duree / 200.0, 0.0, 1.0)) if o else 0.30)
 func _nom(c: Car) -> String: return Hud.COURT.get(c.kind, c.pname) ## le nom court affiche sous les silhouettes
 func on_organe(c: Car, t: String, cr: int) -> void: ## piece ou organe d'un adversaire detruit
@@ -129,15 +139,21 @@ func on_car_hurt(c: Car, d: float, by: Car) -> void:
 func on_wreck(c: Car, by: Car) -> void:
 	if over: return
 	var n := vivants()
-	if c == player: place = n + 1; finish(false, "À LA CASSE", ["", "", "Deuxième. Presque le roi de la ferraille.", "Sur le podium, en pièces détachées.", "Au moins, tu n'es pas parti le premier.", "Le ferrailleur te remercie.", "Premier arrivé à la casse. Bravo."][place]); return
+	if c == player: place = n + 1; finish(false, "À LA CASSE", ["", "", "Deuxième. Presque le roi de la ferraille.", "Sur le podium, en pièces détachées.", "Au moins, tu n'es pas parti le premier.", "Le ferrailleur te remercie.", "Premier arrivé à la casse. Bravo."][place if place < cars.size() else 6]); return
 	if by == player or by == null and c.last_by == player: wrecks += 1; award("ÉPAVE : " + _nom(c), 2000, 20.0, Color(1.0, 0.45, 0.1)); msg("COUPÉE EN DEUX !" if c.casse.coupee else "À LA CASSE !", Color(1.0, 0.12, 0.08), true)
 	else: msg("%s DÉTRUIT PAR %s" % [_nom(c), _nom(by)] if by and by != c else "%s NE ROULE PLUS" % _nom(c), Color(0.85, 0.85, 0.85))
+	if c.boss: _prise(c)
 	if n == 1: place = 1; finish(true, "DERNIER SURVIVANT", "Plus rien ne roule, à part toi.")
 	elif n == 2 and not duel: duel = true; msg("DUEL FINAL", Color(1.0, 0.75, 0.15), true); G.play("sirene_duel", null, -2.0)
 	else: msg("ENCORE %d EN PISTE" % n, Color(1.0, 0.85, 0.4))
 
 ## le vehicule du joueur ne roule plus : quelques secondes pour payer le depanneur, sinon c'est la casse
-func prix_panne() -> int: return [1500, 3000, 5000][G.cfg.difficulte] << mini(pannes, 10)
+func prix_panne() -> int: return ([1500, 3000, 5000][G.cfg.difficulte] << mini(pannes, 10)) / (2 if player.kind == "depanneur" else 1)
+## le boss est detruit : son vehicule est gagne tout de suite, meme si la course se perd ensuite
+var prise := ""
+func _prise(c: Car) -> void:
+	credits += 5000; earned += 5000; msg("LE BOSS EST MORT  +5000", Color(1.0, 0.8, 0.2)); if not TOURNEE.gagne_vehicule(c.kind): return
+	prise = c.kind; G.save(); msg("%s EST À TOI !" % c.pname, Color(1.0, 0.8, 0.2), true); G.play("bonus"); G.play("caisse", null, 2.0)
 func player_down() -> void:
 	sursis = 9.0; msg("EN PANNE", Color(1, 0.2, 0.1), true); fx.explosion(player.global_position + Vector3.UP, 4.0); G.play("explosion", player.global_position, 2.0); shake(1.0)
 
@@ -208,13 +224,14 @@ func give(i: int, c: Car) -> void:
 
 func finish(win: bool, title: String, sub: String) -> void:
 	if over: return
-	over = true; running = false; var bonus: int = PRIMES[place - 1]; earned += bonus; var cf: Dictionary = G.cfg
+	over = true; running = false; var bonus: int = PRIMES[place - 1]; if win: bonus += int(trn.get("prime", 0) * (TOURNEE.tour_k() if not trn.is_empty() else 1.0))
+	var suite: bool = win and not trn.is_empty() and TOURNEE.gagnee(); earned += bonus; var cf: Dictionary = G.cfg
 	var kr := G.record_cle(); var rec: bool = earned > cf[kr]; cf[kr] = maxi(earned, cf[kr]); cf.banque += earned
 	cf.courses += 1; cf.victoires += int(win); cf.casses += wrecks; cf.pietons += kills; cf.temps += duree
 	# une evolution par victoire, une autre tous les trois adversaires detruits
 	var n0: int = cf.choix.size(); cf.pieces += wrecks; if win: EVO.offre(player.kind)
 	while cf.pieces >= EVO.EPAVES: cf.pieces -= EVO.EPAVES; EVO.offre(player.kind)
-	G.save(); result = {"win": win, "title": title, "sub": sub, "bonus": bonus, "rec": rec, "t": 0.0, "evo": cf.choix.size() - n0}; G.play("checkpoint" if win else "malus"); G.play("laugh0", null, 0.0, 0.9)
+	G.save(); result = {"win": win, "title": title, "sub": sub, "bonus": bonus, "rec": rec, "t": 0.0, "evo": cf.choix.size() - n0, "suite": suite, "prise": prise}; G.play("checkpoint" if win else "malus"); G.play("laugh0", null, 0.0, 0.9)
 	player.locked = true; if win and not G.vr and cf.secousses: _slow = 0.9
 var soin := 0.0 ## cadeau : un mecano repare en roulant
 
@@ -234,6 +251,7 @@ func _physics_process(dt: float) -> void:
 			if sursis > 3.5 and credits < prix_panne(): sursis = 3.5
 			if sursis <= 0.0: player.wreck(player.last_by if time - player.last_by_t < 15.0 else null)
 		for c in cars: if c != player: Ai.drive(c, dt, self)
+		if boss: BOSS.vit(boss, dt, self)
 	elif over:
 		for c in cars: if c != player: Ai.drive(c, dt, self)
 	combo_t -= dt
@@ -289,7 +307,7 @@ func _gift_logic(dt: float) -> void:
 				if c == player:
 					var tot := 0; for x in GIFTS: tot += x[1]
 					var r := randi() % tot; for k in GIFTS.size(): r -= GIFTS[k][1]; if r < 0: give(k, c); break
-				elif c.health < 70.0: c.soigne(22.0 if not duel else 6.0)
+				elif c.health < 70.0: c.soigne(22.0 if not (duel or c.ai.clan) else 6.0)
 				break
 
 func _ring() -> void:

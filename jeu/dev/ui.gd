@@ -8,7 +8,8 @@ func _ready() -> void:
 	while not main.ready_: await get_tree().process_frame
 	print("pret ", Time.get_ticks_msec(), " menu ", main.menu.size, main.menu.is_visible_in_tree(), " hud ", main.hud.size, main.hud.is_visible_in_tree())
 	const E := preload("res://scripts/evolutions.gd")
-	for p in ["titre", "options", "commandes", "garage", "sauvegarde"]: main.menu.open(p); await _cap("menu_" + p)
+	if G.demo.has("tournee"): await _tournee(); return
+	for p in ["titre", "options", "commandes", "garage", "sauvegarde", "tournee"]: main.menu.open(p); await _cap("menu_" + p)
 	G.cfg.banque = 48250; G.cfg.victoires = 3; G.cfg.courses = 7; G.cfg.date = "2026-12-26 15:20:00"; G.cfg.blindage = 2; G.cfg.moteur = 5; G.cfg.evo["corbillard"] = {"gagne": {"belier": 2, "scies": 1, "lames": 3, "corne": 1, "bloc": 1}, "monte": {"avant": "belier", "flancs": "lames", "toit": "corne"}}
 	main.menu.open("garage"); await _cap("menu_garage2"); main.menu.nav(4, 0); await _cap("menu_garage3"); main.menu.open("sauvegarde"); await _cap("menu_sauvegarde2")
 	E.offre("corbillard"); E.offre("corbillard"); main.menu.open("evolution"); main.menu.nav(1, 0); await _cap("menu_evolution"); G.cfg.choix = []
@@ -29,6 +30,17 @@ func _ready() -> void:
 	await _cap("hud_panne"); g.wrecks = 3; g.place = 1; g.finish(true, "DERNIER SURVIVANT", "Plus rien ne roule, à part toi.")
 	for i in 100: await get_tree().physics_frame
 	await _cap("hud_fin"); main._pause(true); await _cap("menu_pause"); get_tree().quit()
+## --tournee=n : les ecrans du championnat seulement
+func _tournee() -> void:
+	var k := G.course; G.cfg.tournee = k; G.cfg.gagnes = ["bus"] if k > 2 else []; G.course = -1; main.menu.open("tournee"); await _cap("tournee_menu"); main.menu.nav(3, 0); await _cap("tournee_menu2"); G.cfg.tournee = 9; G.cfg.tournees = 1; G.cfg.voiture = 7; main.menu.open("tournee"); await _cap("tournee_menu3")
+	main.menu.open("titre"); await _cap("tournee_titre"); main.menu.nav(3, 0); await _cap("tournee_titre2"); G.cfg.voiture = 0; G.cfg.tournee = k; G.cfg.tournees = 0; G.course = k; main._play(); main.auto_drive = true; var g: Game = main.game
+	for i in 90: await get_tree().physics_frame
+	await _cap("tournee_depart")
+	for i in 420: await get_tree().physics_frame
+	if g.boss: g.boss.casse.partout(35.0); g.boss.apres_choc(g.player, 1.0); g.msg(load("res://scripts/boss.gd").CRI[g.boss.kind], Color(1.0, 0.55, 0.12), true); await _cap("tournee_boss"); g.boss.hurt(9000.0, g.player); await _cap("tournee_prise")
+	for c in g.cars: if c != g.player: c.hurt(9000.0, g.player)
+	for i in 100: await get_tree().physics_frame
+	await _cap("tournee_fin"); get_tree().quit()
 func _cap(n: String) -> void:
 	for i in 3: await get_tree().process_frame
 	if DisplayServer.get_name() == "headless": print(n); return

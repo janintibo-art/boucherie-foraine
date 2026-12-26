@@ -27,13 +27,22 @@ Le choix se fait dans le menu, sur PC comme en VR.
 
 Il n'y a rien à installer. Il faut une carte graphique compatible Vulkan. Toutes les commandes sont dans [LISEZMOI.txt](LISEZMOI.txt).
 
+## Championnat
+
+Neuf courses en trois étapes, avec un boss à la fin de chacune. Détruire le boss suffit pour gagner son véhicule : le Bus de ramassage, l'Éboueur, puis le Dépanneur. Chaque course a son ambiance, de la purée de pois à la lune de sang, et la dernière se court au lever du jour. La course libre garde les deux circuits.
+
+| | |
+|---|---|
+| ![Le Bus de ramassage charge](captures/champ_1_bus.jpg) | ![L'Éboueur et ses sacs piégés](captures/champ_2_eboueur.jpg) |
+| ![Le câble du Dépanneur au lever du jour](captures/champ_3_depanneur.jpg) | ![La page du championnat](captures/champ_4_menu.jpg) |
+
 ## Le dernier qui roule gagne
 
-Six véhicules, une seule règle : rester le dernier en état de rouler. Pas de tours, pas de chrono. Les adversaires te chassent et se battent aussi entre eux. Les piétons ne sont que des bonus : ils rapportent les crédits qui paient les réparations.
+Une seule règle : rester le dernier en état de rouler. Pas de tours, pas de chrono. Les adversaires te chassent et se battent aussi entre eux. Les piétons ne sont que des bonus : ils rapportent les crédits qui paient les réparations.
 
 - **La casse** : la tôle se plie là où ça tape et reste pliée, les pièces pendent puis s'arrachent, les pneus éclatent, les roues partent, les épaves finissent parfois coupées en deux. Moteur, boîte, direction, freins, châssis et roues s'usent séparément et changent la conduite.
 - **Les réparations** : on tient la touche en roulant, les crédits filent. En panne, il reste 9 secondes pour payer le dépanneur, qui double son prix à chaque fois.
-- **Les évolutions** : une victoire ou trois adversaires détruits donnent une pièce à choisir parmi trois. Huit pièces à trois niveaux, visibles sur chacun des six véhicules et montées au garage.
+- **Les évolutions** : une victoire ou trois adversaires détruits donnent une pièce à choisir parmi trois. Huit pièces à trois niveaux, visibles sur chacun des neuf véhicules et montées au garage.
 - **La sauvegarde** : trois parties séparées, enregistrées automatiquement et partagées entre les versions PC et VR.
 
 | | |

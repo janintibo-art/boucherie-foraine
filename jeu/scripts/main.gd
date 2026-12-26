@@ -1,6 +1,7 @@
 extends Node3D
 ## Enchainement : chargement, menu avec voiture exposee, course, pause, retour.
 const EVO := preload("res://scripts/evolutions.gd")
+const TOURNEE := preload("res://scripts/tournee.gd")
 static var auto := false
 var world: World
 var fx: Fx
@@ -20,12 +21,15 @@ var _res_t := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; get_tree().paused = false; Engine.time_scale = 1.0
+	if G.demo.has("tournee"): G.course = int(G.demo.tournee); G.cfg.circuit = TOURNEE.course().circuit
+	elif not auto: G.course = -1
 	rig = Rig.new(); add_child(rig)
 	ui = CanvasLayer.new(); add_child(ui); menu = Menu.new(); menu.load_k = 0.0; menu.load_t = G.circuit().charge[0]
 	if rig.xr_ok:
 		var a := rig.screen(Vector2i(1000, 1080), 1.35, true, true); a[0].add_child(menu); rig.menu_vp = a[0]; rig.menu_q = a[1]; a[1].position = Vector3(0, 1.5, -2)
 		rig.menu_q.get_parent().remove_child(rig.menu_q); rig.origin.add_child(rig.menu_q)
 	else: ui.add_child(menu)
+	if G.course >= 0: menu.load_n = TOURNEE.course().nom
 	menu.choose.connect(_choose); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await get_tree().process_frame
 	world = load("res://scripts/ville.gd").new() if G.cfg.circuit == 1 else World.new(); fx = Fx.new(); fx.world = world; world.fx = fx
@@ -91,6 +95,7 @@ func _process(dt: float) -> void:
 	if absf(k - vp.scaling_3d_scale) > 0.012: vp.scaling_3d_scale = k
 
 func _choose(a: String) -> void:
+	if a.begins_with("course_"): G.course = a.to_int(); G.cfg.circuit = TOURNEE.course().circuit; G.save(); auto = true; get_tree().reload_current_scene(); return
 	match a:
 		"jouer": _play()
 		"voiture", "apercu": _showcase()
@@ -98,7 +103,7 @@ func _choose(a: String) -> void:
 		"reprendre": _pause(false)
 		"replacer": _pause(false); if game.running: _reset()
 		"recentrer": rig.recentre = 0.01
-		"menu": _abandon(); get_tree().paused = false; get_tree().reload_current_scene()
+		"menu": _abandon(); _vers_menu(); get_tree().paused = false; get_tree().reload_current_scene()
 		"quitter": G.save(); get_tree().quit()
 		"qualite": world.apply_quality()
 
@@ -123,7 +128,10 @@ func _notification(w: int) -> void: # fenetre quittee : on met en pause ; fenetr
 	if w == NOTIFICATION_WM_CLOSE_REQUEST and ready_: _abandon()
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and ready_ and G.demo.is_empty() and not rig.xr_ok and game.player and not game.over and not menu.visible: _pause(true)
 
-func _again() -> void: auto = G.cfg.choix.is_empty(); get_tree().reload_current_scene() # une evolution a choisir : on passe par le garage
+func _vers_menu() -> void: Menu.arrivee = "tournee" if G.course >= 0 else ""
+func _again() -> void: # une evolution a choisir, ou une course de championnat gagnee : on passe par le menu
+	auto = G.cfg.choix.is_empty() and not (G.course >= 0 and game.result.win); if not auto: _vers_menu()
+	get_tree().reload_current_scene()
 
 func _input(e: InputEvent) -> void:
 	if not ready_ or e.is_echo(): return
@@ -141,7 +149,7 @@ func _input(e: InputEvent) -> void:
 	if game.over:
 		if game.result.t > 1.2:
 			if e.is_action_pressed("m_ok"): _again()
-			elif e.is_action_pressed("pause"): get_tree().reload_current_scene()
+			elif e.is_action_pressed("pause"): _vers_menu(); get_tree().reload_current_scene()
 		return
 	if e.is_action_pressed("pause"): _pause(true)
 	elif e.is_action_pressed("camera") and not rig.xr_ok: rig.cycle()
@@ -175,7 +183,7 @@ func _vr_buttons(dt: float) -> void:
 	if not game.player: return
 	if game.over:
 		if game.result.t > 1.2: if a: _again()
-		elif m: get_tree().reload_current_scene()
+		elif m: _vers_menu(); get_tree().reload_current_scene()
 		return
 	if m: _pause(true)
 	elif y and game.running: _reset()

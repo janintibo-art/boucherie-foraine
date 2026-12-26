@@ -1,6 +1,7 @@
 shader_type spatial;
 #include "res://shaders/ville_commun.gdshaderinc"
 // Caisson lumineux. INSTANCE_CUSTOM : case de l'atlas, graine. Les deux grandes faces montrent l'image, la tranche est en neon.
+uniform float courant = 1.0; // coupure de courant : tournee.gd
 uniform sampler2D atlas : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform vec2 grille = vec2(16.0, 1.0);
 uniform float force = 1.6;
@@ -14,5 +15,5 @@ void vertex() {
 }
 void fragment() {
 	vec2 c = vec2(mod(cu.x, grille.x), floor(cu.x / grille.x)); vec3 p = texture(atlas, (clamp(u, 0.006, 0.994) + c) / grille).rgb; vec3 moy = textureLod(atlas, (vec2(0.5, 0.6) + c) / grille, 5.0).rgb;
-	vec3 e = ax.x > 0.5 ? p : moy * 0.9; ALBEDO = e * 0.12; EMISSION = e * e * force * ecl * 1.7; ROUGHNESS = 0.18;
+	vec3 e = ax.x > 0.5 ? p : moy * 0.9; ALBEDO = e * 0.12; EMISSION = e * e * force * ecl * 1.7 * courant; ROUGHNESS = 0.18;
 }

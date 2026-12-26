@@ -2,6 +2,7 @@ shader_type spatial;
 render_mode shadows_disabled;
 #include "res://shaders/ville_commun.gdshaderinc"
 // Ecran geant a diodes : les publicites defilent, avec parasites au changement
+uniform float courant = 1.0; // coupure de courant : tournee.gd
 uniform sampler2D atlas : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise : repeat_enable;
 instance uniform float graine = 0.0;
@@ -12,5 +13,5 @@ void fragment() {
 	vec3 p = texture(atlas, (clamp(u, 0.004, 0.996) + c) / vec2(4.0, 2.0)).rgb; p.r = mix(p.r, texture(atlas, (clamp(u + vec2(0.02 * par, 0.0), 0.004, 0.996) + c) / vec2(4.0, 2.0)).r, 0.8);
 	vec2 px = UV * vec2(taille, taille * 1.5) * 26.0; vec2 g = abs(fract(px) - 0.5); float nette = 1.0 - smoothstep(0.25, 0.7, max(fwidth(px.x), fwidth(px.y))); float dio = mix(1.0, smoothstep(0.55, 0.25, length(g)) * 1.7, nette);
 	float bal = 0.92 + 0.08 * sin(UV.y * 40.0 + TIME * 5.0) + 0.12 * smoothstep(0.03, 0.0, abs(fract(UV.y + TIME * 0.17) - 0.5));
-	ALBEDO = vec3(0.01); EMISSION = p * p * 2.3 * dio * bal; ROUGHNESS = 0.25;
+	ALBEDO = vec3(0.01); EMISSION = p * p * 2.3 * dio * bal * courant; ROUGHNESS = 0.25;
 }

@@ -13,7 +13,7 @@ func _ready() -> void:
 	if G.demo.has("q"): G.cfg.qualite = int(G.demo.q)
 	G.cfg.voiture = int(G.demo.get("car", "0")); var ev := {"gagne": {}, "monte": {}} # --evo=belier:3,lames:2 : ce que porte la voiture
 	for q in G.demo.get("evo", "").split(",", false): var n: String = q.split(":")[0]; ev.gagne[n] = int(q.split(":")[1]); ev.monte[load("res://scripts/evolutions.gd").LISTE[n][0]] = n
-	G.cfg.evo[G.CARS[G.cfg.voiture]] = ev
+	G.cfg.evo[G.CARS[G.cfg.voiture]] = ev; for u in G.UPS: G.cfg[u[0]] = int(G.demo.get("ups", "0")) # --ups=3 : blindage, moteur et pneus au cran 3
 	get_viewport().disable_3d = true # la 3D n'est calculee que juste avant les captures (render_loop_enabled n'a pas d'effet ici)
 	if DisplayServer.get_name() != "headless": load("res://dev/fast.gd").tex()
 	main = load("res://main.tscn").instantiate(); add_child(main)
@@ -85,7 +85,8 @@ var _sante := {}
 var _duel := false
 var _vict: Car
 func _choc() -> void: # --duel=secondes : un adversaire place droit devant. --face=1 de face, sinon en travers. --use=usure de depart, --qui=numero, --loin=metres
-	_duel = true; var c := g.player; var f := -c.global_basis.z; f.y = 0; f = f.normalized(); var o: Car = g.cars[int(G.demo.get("qui", "0"))]; var P := c.global_position + f * float(G.demo.get("loin", "17")); P.y = main.world.height(P.x, P.z, P.y) + 0.15; var fa := G.demo.has("face")
+	_duel = true; var c := g.player; var f := -c.global_basis.z; f.y = 0; f = f.normalized(); var o: Car = g.boss if G.demo.has("boss") else g.cars[int(G.demo.get("qui", "0"))]; if G.demo.has("boss"): o.get_meta("b").t = 0.0 # --boss=1 : le boss, qui attaque aussitot
+	var P := c.global_position + f * float(G.demo.get("loin", "17")); P.y = main.world.height(P.x, P.z, P.y) + 0.15; var fa := G.demo.has("face")
 	_vict = o; o.teleport(Transform3D(Basis.looking_at(-f if fa else f.cross(Vector3.UP).rotated(Vector3.UP, 0.25)), P)); o.ghost = 0.0; o.linear_velocity = (-f * 14.0) if fa else f.cross(Vector3.UP) * 3.0; o.ai.t = 99.0; o.ai.mode = "course"; o.locked = not fa; o.evo = {}; var u := float(G.demo.get("use", "0")); if u > 0.0: o.casse.use("chassis", u); o.casse.use("moteur", u * 0.8)
 	if G.demo.has("abime"): for q in 3: c.casse.choc(Vector3([0.5, -0.6, 0.9][q], 0.6, [-1.0, -0.9, 0.1][q] * c.half.z), Vector3([-0.2, 0.3, -1.0][q], 0, [1.0, 0.9, 0.0][q]).normalized(), float(G.demo.abime), 6.0)
 func _mass() -> void: # un groupe de passants devant la voiture, pour verifier le gore

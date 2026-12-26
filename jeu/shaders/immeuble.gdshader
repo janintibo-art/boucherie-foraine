@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 #include "res://shaders/ville_commun.gdshaderinc"
 // Un cube par immeuble (MultiMesh). INSTANCE_CUSTOM : style, graine, vitrine (0 ou 1), lointain (0 ou 1).
 // Fenetres et boutiques ont un interieur en trompe-l'oeil : la piece est calculee, pas modelisee.
+uniform float courant = 1.0; // coupure de courant : tournee.gd
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D vitrines : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D pubs : source_color, repeat_disable, filter_linear_mipmap;
@@ -81,5 +82,5 @@ void fragment() {
 		}
 		if (loin) { em *= 0.75; }
 	}
-	ALBEDO = col; EMISSION = em * vie; ROUGHNESS = rgh; SPECULAR = spec; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
+	ALBEDO = col; EMISSION = em * vie * courant; ROUGHNESS = rgh; SPECULAR = spec; NORMAL = normalize((VIEW_MATRIX * vec4(nw, 0.0)).xyz);
 }

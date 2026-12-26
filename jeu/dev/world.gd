@@ -4,7 +4,8 @@ func _ready() -> void:
 	RenderingServer.render_loop_enabled = false # hors ecran : a ne remettre que pour les images voulues
 	if G.demo.has("q"): G.cfg.qualite = int(G.demo.q)
 	load("res://dev/fast.gd").tex()
-	var ville: bool = G.demo.get("circuit", "0") == "1"; var w: World = load("res://scripts/ville.gd").new() if ville else World.new(); var f := Fx.new(); f.world = w; w.fx = f; add_child(w); add_child(f)
+	if G.demo.has("tournee"): G.course = int(G.demo.tournee); G.cfg.circuit = load("res://scripts/tournee.gd").course().circuit # --tournee=n : ambiance d'une course du championnat
+	var ville: bool = G.demo.get("circuit", "0") == "1" or G.cfg.circuit == 1; var w: World = load("res://scripts/ville.gd").new() if ville else World.new(); var f := Fx.new(); f.world = w; w.fx = f; add_child(w); add_child(f)
 	var t0 := Time.get_ticks_msec()
 	await w.build(func(_a, b): print("  ", b, " ", Time.get_ticks_msec() - t0); await get_tree().process_frame)
 	print("construit en ", Time.get_ticks_msec() - t0, " ms")
@@ -21,5 +22,5 @@ func _ready() -> void:
 		cam.look_at_from_position(V[n][0], V[n][1])
 		for i in 2: await RenderingServer.frame_post_draw
 		var t1 := Time.get_ticks_msec(); await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(OS.get_temp_dir() + "/w_%s.png" % n); print(n, " ", Time.get_ticks_msec() - t1, " ms, draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
+		get_viewport().get_texture().get_image().save_png(OS.get_temp_dir() + "/w_%s%s.png" % [G.demo.get("nom", ""), n]); print(n, " ", Time.get_ticks_msec() - t1, " ms, draws ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), " prims ", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME))
 	get_tree().quit()

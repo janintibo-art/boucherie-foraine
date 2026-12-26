@@ -1,12 +1,13 @@
 extends Node
 ## Reglages, commandes, sons, matieres et ressources partagees.
-const VERSION := "v4" ## affichee au menu et reprise par GitHub pour nommer la version publiee
+const VERSION := "v5" ## affichee au menu et reprise par GitHub pour nommer la version publiee
 const SAVE := "user://boucherie.cfg" ## reglages, communs a toutes les parties
 const PARTIE := "user://partie_%d.cfg" ## une partie : credits, garage, evolutions, records
 const PARTIES := 3
 ## ce qui appartient a la partie (valeurs d'une partie neuve) ; tout le reste de cfg est un reglage
-const PERSO := {"voiture": 0, "circuit": 0, "difficulte": 1, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "meilleur": 0, "meilleur1": 0, "evo": {}, "choix": [], "pieces": 0, "victoires": 0, "courses": 0, "casses": 0, "pietons": 0, "temps": 0.0, "date": ""}
-const CARS := ["faucheuse", "corbillard", "glacier", "tamponneuse", "barbapapa", "bolide"]
+const PERSO := {"voiture": 0, "circuit": 0, "difficulte": 1, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "meilleur": 0, "meilleur1": 0, "evo": {}, "choix": [], "pieces": 0, "victoires": 0, "courses": 0, "casses": 0, "pietons": 0, "temps": 0.0, "date": "", "tournee": 0, "tournees": 0, "gagnes": []}
+const CARS := ["faucheuse", "corbillard", "glacier", "tamponneuse", "barbapapa", "bolide", "bus", "eboueur", "depanneur"]
+const BASE := 6 ## les premiers sont a tout le monde ; les autres se gagnent au championnat (tournee.gd)
 const SPECS := {
 	"faucheuse": {"nom": "LA FAUCHEUSE", "txt": "Lame de chasse-victimes, V8 compressé, aucune pitié.", "mass": 1500.0, "acc": 14.5, "vmax": 66.0, "grip": 1.70, "armor": 1.0, "c1": Color(0.52, 0.015, 0.02), "c2": Color(0.02, 0.02, 0.022), "m": 0.55},
 	"corbillard": {"nom": "LE CORBILLARD EXPRESS", "txt": "Il livre le client avant même de l'avoir ramassé.", "mass": 2100.0, "acc": 11.8, "vmax": 60.0, "grip": 1.55, "armor": 1.45, "c1": Color(0.022, 0.02, 0.035), "c2": Color(0.09, 0.02, 0.13), "m": 0.6},
@@ -14,12 +15,16 @@ const SPECS := {
 	"tamponneuse": {"nom": "TAMPONNEUSE XXL", "txt": "Échappée de son manège. Rebondit, tamponne, recommence.", "mass": 1350.0, "acc": 13.8, "vmax": 58.0, "grip": 1.75, "armor": 1.35, "c1": Color(0.02, 0.17, 0.62), "c2": Color(0.65, 0.42, 0.02), "m": 0.65},
 	"barbapapa": {"nom": "MONSTRE À PAPA", "txt": "Trois tonnes de sucre filé sur pneus de tracteur.", "mass": 3200.0, "acc": 11.2, "vmax": 52.0, "grip": 1.60, "armor": 2.1, "c1": Color(0.62, 0.06, 0.32), "c2": Color(0.03, 0.03, 0.035), "m": 0.35},
 	"bolide": {"nom": "LE BOLIDE À BOZO", "txt": "Petit, nerveux, avec une clé dans le dos et un grain.", "mass": 1100.0, "acc": 16.0, "vmax": 68.0, "grip": 1.80, "armor": 0.75, "c1": Color(0.68, 0.36, 0.01), "c2": Color(0.50, 0.02, 0.03), "m": 0.3},
+	"bus": {"nom": "LE BUS DE RAMASSAGE", "txt": "Il ramasse tout le monde. Personne ne descend.", "don": "Les piétons écrasés rapportent moitié plus.", "mass": 3400.0, "acc": 11.6, "vmax": 56.0, "grip": 1.55, "armor": 2.2, "nez": 0.35, "cm": 0.52, "c1": Color(0.74, 0.37, 0.008), "c2": Color(0.02, 0.02, 0.022), "m": 0.1},
+	"eboueur": {"nom": "L'ÉBOUEUR", "txt": "Tri sélectif : les os d'un côté, le reste de l'autre.", "don": "Chaque piéton broyé répare un peu la tôle.", "mass": 4000.0, "acc": 11.3, "vmax": 57.0, "grip": 1.55, "armor": 2.4, "nez": 0.55, "cm": 0.55, "c1": Color(0.13, 0.36, 0.02), "c2": Color(0.018, 0.02, 0.026), "m": 0.35},
+	"depanneur": {"nom": "LE DÉPANNEUR", "txt": "Il arrive toujours juste après l'accident. Souvent un peu avant.", "don": "Le dépannage coûte moitié prix.", "mass": 3700.0, "acc": 12.4, "vmax": 59.0, "grip": 1.65, "armor": 2.5, "nez": 0.60, "cm": 0.80, "c1": Color(0.52, 0.47, 0.37), "c2": Color(0.36, 0.012, 0.012), "m": 0.15},
 }
 const UPS := [["blindage", "BLINDAGE", "Encaisse mieux les chocs"], ["moteur", "MOTEUR", "Accélère plus fort, roule plus vite"], ["pneus", "PNEUS", "Accroche mieux dans les virages"]]
 var vr := false
 var sans_casque := false
 var demo := {}
-var cfg := {"partie": 1, "evo": {}, "choix": [], "pieces": 0, "victoires": 0, "courses": 0, "casses": 0, "pietons": 0, "temps": 0.0, "date": "", "voiture": 0, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "qualite": 2, "musique": 7, "effets": 9, "gore": 2, "difficulte": 1, "secousses": 1, "plein_ecran": 1, "vignette": 1, "horizon": 1, "meilleur": 0, "meilleur1": 0, "circuit": 0}
+var course := -1 ## course du championnat en cours (tournee.gd), -1 en course libre
+var cfg := {"partie": 1, "tournee": 0, "tournees": 0, "gagnes": [], "evo": {}, "choix": [], "pieces": 0, "victoires": 0, "courses": 0, "casses": 0, "pietons": 0, "temps": 0.0, "date": "", "voiture": 0, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "qualite": 2, "musique": 7, "effets": 9, "gore": 2, "difficulte": 1, "secousses": 1, "plein_ecran": 1, "vignette": 1, "horizon": 1, "meilleur": 0, "meilleur1": 0, "circuit": 0}
 ## les circuits au choix : noms, phrases, couleurs du menu et de l'affichage de course
 const CIRCUITS := [
 	{"nom": "FÊTE FORAINE", "titre": ["BOUCHERIE", "FORAINE"], "txt": "La nuit, la brume, la grande roue, et des clowns sous les roues.", "charge": ["On ouvre les grilles", "On réveille les clowns", "Entrez, entrez"], "clair": Color(1.0, 0.90, 0.72), "vif": Color(0.86, 0.05, 0.04), "etiq": Color(0.95, 0.58, 0.43), "or": Color(1.0, 0.80, 0.30), "fond": Color(0.025, 0.006, 0.018), "barre": Color(0.62, 0.02, 0.03)},
@@ -117,7 +122,8 @@ func _charge() -> void:
 func _neuve() -> void: for k in PERSO: cfg[k] = PERSO[k].duplicate(true) if PERSO[k] is Dictionary or PERSO[k] is Array else PERSO[k]
 func _ouvre(p: ConfigFile) -> void:
 	_neuve(); for k in PERSO: var v = p.get_value("partie", k, cfg[k]); if typeof(v) == typeof(cfg[k]) or v is float and cfg[k] is int: cfg[k] = v
-	cfg.voiture = clampi(int(cfg.voiture), 0, CARS.size() - 1); cfg.circuit = clampi(int(cfg.circuit), 0, CIRCUITS.size() - 1); cfg.difficulte = clampi(int(cfg.difficulte), 0, 2)
+	cfg.voiture = clampi(int(cfg.voiture), 0, CARS.size() - 1); if cfg.voiture >= BASE and CARS[cfg.voiture] not in cfg.gagnes: cfg.voiture = 0
+	cfg.circuit = clampi(int(cfg.circuit), 0, CIRCUITS.size() - 1); cfg.difficulte = clampi(int(cfg.difficulte), 0, 2)
 ## resume d'une partie pour le menu, vide si elle n'a jamais servi
 func resume(n: int) -> Dictionary:
 	if n == cfg.partie: return cfg if cfg.courses > 0 or cfg.banque > 0 or cfg.date != "" else {}

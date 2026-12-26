@@ -3,6 +3,7 @@ render_mode diffuse_burley;
 #include "res://shaders/ville_commun.gdshaderinc"
 // Rues et trottoirs detrempes. route = true : ruban de la chaussee, avec ses lignes et ses bords lumineux.
 uniform bool route = false;
+uniform float courant = 1.0; // coupure de courant : tournee.gd
 uniform sampler2D splat : filter_linear_mipmap, repeat_disable;
 uniform sampler2D t_asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D n_asphalt : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
@@ -38,6 +39,6 @@ void fragment() {
 		em = (a > 0.0 ? vec3(1.0, 0.03, 0.40) : vec3(0.02, 0.70, 1.0)) * nb * (1.7 + 5.5 * imp); col = mix(col, vec3(0.02), nb);
 	}
 	float dist = length(VERTEX); vec2 r = dist < 34.0 ? ronds(uv * 2.6, TIME) * (1.0 - smoothstep(14.0, 34.0, dist)) * (0.25 + 0.75 * pud) * plat : vec2(0.0);
-	ALBEDO = col; EMISSION = em; ROUGHNESS = clamp(rgh, 0.03, 1.0); SPECULAR = mix(0.62, 1.0, max(pud, film * 0.6));
+	ALBEDO = col; EMISSION = em * max(courant, 0.10); ROUGHNESS = clamp(rgh, 0.03, 1.0); SPECULAR = mix(0.62, 1.0, max(pud, film * 0.6));
 	NORMAL_MAP = vec3(clamp(nm.xy + r * vec2(0.10, -0.10), 0.0, 1.0), nm.z); NORMAL_MAP_DEPTH = mix(0.80 - 0.45 * film, 0.08, pud) * mix(1.0, 0.45, smoothstep(5.0, 28.0, dist)) + length(r) * 1.3;
 }

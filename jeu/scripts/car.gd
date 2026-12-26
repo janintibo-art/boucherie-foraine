@@ -49,6 +49,8 @@ var coques: Array = [] ## formes solides et leurs points d'origine
 var evo := {} ## evolutions montees : { nom : niveau }, voir evolutions.gd
 var fragile := {} ## par organe : multiplie l'usure
 var dur_roue := 1.0
+var boss := false
+var dur := 1.0 ## resistance donnee par la course du championnat
 var att_av := 1.0 ## degats infliges du nez
 var def_av := 1.0 ## degats subis de face, puis ailleurs
 var def_la := 1.0
@@ -106,7 +108,7 @@ func setup(k: String, player: bool, w: World, f: Fx, g: Node, ev := {}) -> void:
 	armor = spec.armor; vmax = spec.vmax
 	if player: armor *= 1.0 + 0.16 * G.cfg.blindage; power = 1.0 + 0.06 * G.cfg.moteur; vmax *= 1.0 + 0.025 * G.cfg.moteur; grip_k = 1.0 + 0.04 * G.cfg.pneus
 	mass = spec.mass; collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; contact_monitor = true; max_contacts_reported = 10; continuous_cd = true
-	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.42 if k != "barbapapa" else 0.75, 0.05); angular_damp = 0.35; linear_damp = 0.02
+	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, spec.get("cm", 0.42 if k != "barbapapa" else 0.75), 0.05); angular_damp = 0.35; linear_damp = 0.02
 	inertia = Vector3(mass * 1.75, mass * 1.85, mass * 0.62)
 	_mat_shape = PhysicsMaterial.new(); _mat_shape.friction = 0.25; _mat_shape.bounce = 0.55 if k == "tamponneuse" else 0.12; physics_material_override = _mat_shape
 	drops.resize(10); casse = load("res://scripts/casse.gd").new(); casse.prepare(self)
@@ -118,11 +120,14 @@ func _hull(pts: Array) -> void:
 
 func _shapes() -> void:
 	var y0: float = -info.y[1]; var y1: float = -info.y[0]; var hw: float = info.hw; var zb: float = info.zb + 0.06; var zs: float = info.zs; var P := []
-	var fl := 0.40 if kind in ["faucheuse", "barbapapa"] else 0.10
+	var fl: float = spec.get("nez", 0.40 if kind in ["faucheuse", "barbapapa"] else 0.10)
 	for s in [-1.0, 1.0]:
 		P.append_array([Vector3(s * hw * 0.80, zb + 0.12, y0 - fl), Vector3(s * hw * 0.74, zs * 0.86, y0 - fl * 0.4), Vector3(s * hw * 0.84, zb, y0 + 0.75), Vector3(s * hw, (zb + zs) * 0.5, y0 + 0.55), Vector3(s * hw * 0.92, zs, y0 + 0.9), Vector3(s * hw * 0.80, zb + 0.14, y1), Vector3(s * hw * 0.80, zs * 0.95, y1), Vector3(s * hw * 0.84, zb, y1 - 0.65), Vector3(s * hw, (zb + zs) * 0.5, y1 - 0.5), Vector3(s * hw * 0.92, zs, y1 - 0.4)])
 	_hull(P); var c: Array = info.cab; P = []
 	for s in [-1.0, 1.0]: P.append_array([Vector3(s * c[4] * 0.95, zs - 0.1, -c[0]), Vector3(s * c[4] * 0.95, zs - 0.1, -c[1]), Vector3(s * c[5], c[6], -c[2]), Vector3(s * c[5], c[6], -c[3])])
+	if info.has("boite"): # benne, grue : un volume solide de plus
+		var q: Array = info.boite; var Q := []; for s in [-1.0, 1.0]: for y in [q[0], q[1]]: for z in [q[3], q[4]]: Q.append(Vector3(s * q[2], z, -y))
+		_hull(Q)
 	_hull(P); half = Vector3(hw, c[6] * 0.5, (y1 - y0) * 0.5)
 
 func _shader_mat(n: String, rigide := false) -> ShaderMaterial: ## rigide : piece que la tole pliee n'entraine pas (roues)
@@ -233,7 +238,7 @@ func _physics_process(dt: float) -> void:
 		var st: float = steer if w.front else 0.0
 		var f := (-B.z).rotated(up, st); f = (f - n * f.dot(n)).normalized(); var r := f.cross(n)
 		var pv := v + angular_velocity.cross(rel - B * center_of_mass); var vl := pv.dot(r); var vf := pv.dot(f)
-		var mu: float = spec.grip * grip_k * [1.0, 0.95, 0.80, 0.70][w.surf] * (0.42 if soap > 0.0 else 1.0) * (0.55 if w.creve else 1.0)
+		var mu: float = spec.grip * grip_k * [1.0, 0.95, 0.80, 0.70][w.surf] * world.adherence * (0.42 if soap > 0.0 else 1.0) * (0.55 if w.creve else 1.0)
 		var mul := mu
 		if not w.front and hand: mul *= 0.40
 		elif absf(vl) > 5.0: mul *= 0.82
@@ -281,7 +286,7 @@ func _marks(w: Dictionary, p: Vector3, n: Vector3, v: Vector3) -> void:
 			if L < 2.5:
 				var c := Color(0.0, 0.0, 0.0, 0.62 * w.slip) if w.surf < 2 else Color(0.03, 0.02, 0.012, 0.55 * w.slip)
 				if w.blood > 0.04: c = Color(0.115, 0.0, 0.002, minf(0.95, w.blood * 1.2)); w.blood -= L * 0.022
-				fx.mark((p + w.last) * 0.5, d, n, 0.24 if kind != "barbapapa" else 0.46, L * 1.08, c)
+				fx.mark((p + w.last) * 0.5, d, n, 0.24 if w.r < 0.6 else 0.46, L * 1.08, c)
 			w.last = p
 	else: w.last = p
 	if w.slip > 0.45 and randf() < 0.35 * w.slip:

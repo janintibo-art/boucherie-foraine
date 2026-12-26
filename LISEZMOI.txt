@@ -1,4 +1,4 @@
-BOUCHERIE FORAINE - version 4
+BOUCHERIE FORAINE - version 5
 Course, carnage et barbe à papa, dans une fête foraine maudite ou dans une ville cyberpunk, la nuit.
 
 LANCER LE JEU
@@ -20,9 +20,24 @@ Dans le menu, va sur la ligne CIRCUIT et appuie à gauche ou à droite : le déc
     Le tube : la voiture colle aux parois, tu peux rouler au plafond. Reviens au sol avant la sortie.
     Le tram : il sonne avant de passer et il ne freine pas.
 
+CHAMPIONNAT
+Neuf courses en trois étapes, de plus en plus dures. Il faut gagner une course pour ouvrir la suivante. Si tu perds, tu gardes tes crédits et tu réessaies.
+Chaque course a son ambiance : brume à couper au couteau, panne de courant, lune de sang, déluge, et le jour qui se lève pour la dernière.
+Un boss ferme chaque étape. Détruis-le et son véhicule est à toi, même si tu perds la course juste après.
+  Course 3   LE BUS DE RAMASSAGE   il klaxonne, prend son élan et charge. Écarte-toi au dernier moment, puis tape-le de côté.
+             Gagné : les piétons écrasés rapportent moitié plus.
+  Course 6   L'ÉBOUEUR             il lance des sacs piégés là où tu vas passer. Change de direction.
+             Gagné : chaque piéton broyé répare un peu la tôle.
+  Course 9   LE DÉPANNEUR          il t'accroche avec son câble : la nitro le casse. À mi-vie, il se répare une fois.
+             Gagné : le dépannage coûte moitié prix.
+Les boss et leurs sbires ne se battent pas entre eux : ils sont tous là pour toi.
+Un véhicule gagné sert partout, a ses propres évolutions, et reste à toi pour toujours.
+Une fois champion, tu peux recommencer le championnat en plus dur.
+COURSE LIBRE garde les règles habituelles, sur le circuit de ton choix.
+
 GAGNER
 Le dernier véhicule qui roule encore gagne. Il n'y a plus de tours à finir ni de chrono.
-Tes cinq adversaires te chassent, mais ils se battent aussi entre eux. À deux, c'est le DUEL FINAL.
+Tes adversaires te chassent, mais ils se battent aussi entre eux. À deux, c'est le DUEL FINAL.
 Les piétons ne sont que des bonus : chacun rapporte des crédits, et beaucoup plus quand tu les enchaînes.
 Les portes vertes, les cascades, les stands et les chocs réussis en rapportent aussi, avec un peu de nitro.
 Les paquets violets donnent un cadeau tiré au sort. Certains sont des pièges.
@@ -36,7 +51,7 @@ Chaque choc abîme ce qui se trouve derrière :
   Freins      ils freinent de moins en moins.
   Châssis     le plus long à tuer, mais c'est lui qui se casse en deux.
   Roues       le pneu éclate, puis la roue part. Avec deux roues en moins, tu te traînes. Avec trois, c'est fini.
-La silhouette à côté du compteur montre l'état de chaque organe, du vert au rouge. Celles du haut montrent les six véhicules : tape où c'est déjà rouge.
+La silhouette à côté du compteur montre l'état de chaque organe, du vert au rouge. Celles du haut montrent tous les véhicules : tape où c'est déjà rouge.
 
 RÉPARER
 Tiens la touche Réparer, même en roulant : les crédits filent et la tôle se redresse. Lâche-la quand tu veux.

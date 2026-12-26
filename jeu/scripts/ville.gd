@@ -54,7 +54,7 @@ func build(progress: Callable) -> void:
 		elif o[0] == "rampe_led": var X := Transform3D(Basis(Vector3.UP, deg_to_rad(o[3])), Vector3(o[1], 0, o[2])); _add(_m("rampe_led").rampe_dur[0], X); _tri(_m("rampe_led").rampe_dur[0], X); _omni(X * Vector3(0, 2.6, -3.0), NEONS[1], 2.2, 9.0)
 		else: _prop(o)
 	await progress.call(0.84, "On lâche les voitures volantes")
-	_cables(); _lumieres(); _trafic(); _pluie(); _sons(); _fin(); _probes(); set_physics_process(true)
+	_cables(); _lumieres(); _trafic(); _pluie(); _sons(); _fin(); _probes(); TOURNEE.ambiance(self); set_physics_process(true)
 
 # ------------------------------------------------------------------ geometrie du circuit
 func _sections() -> void:
@@ -154,8 +154,8 @@ func _sky() -> void:
 	super(); ciel = ShaderMaterial.new(); ciel.shader = G.shader("ciel_ville"); ciel.set_shader_parameter("noise", G.tex("noise")); env.sky.sky_material = ciel
 	env.ambient_light_color = Color(0.22, 0.29, 0.47); env.ambient_light_energy = 1.35; env.tonemap_exposure = 1.18; env.adjustment_saturation = 1.12; env.glow_bloom = 0.04
 	env.fog_light_color = Color(0.085, 0.060, 0.155); env.fog_density = 0.0055; env.fog_aerial_perspective = 0.35; env.fog_height = 3.0; env.fog_height_density = 0.045
-	moon.light_color = Color(0.52, 0.68, 1.0); moon.light_energy = 0.42; moon.look_at_from_position(Vector3(0.38, 0.86, -0.34) * 50.0, Vector3.ZERO)
-func apply_quality() -> void:
+	moon.light_color = Color(0.52, 0.68, 1.0); moon.light_energy = 0.42; lune_k = 0.42; moon.look_at_from_position(Vector3(0.38, 0.86, -0.34) * 50.0, Vector3.ZERO)
+func _qualite() -> void:
 	super(); env.volumetric_fog_density = 0.0115; env.volumetric_fog_albedo = Color(0.66, 0.74, 0.92); env.volumetric_fog_emission = Color(0.012, 0.010, 0.026); env.volumetric_fog_length = 120.0
 
 func _sol() -> ShaderMaterial:
@@ -460,6 +460,7 @@ func _probes() -> void:
 		var r := ReflectionProbe.new(); r.size = Vector3(q[2], 44, q[3]); r.position = Vector3(q[0], 7.0, q[1]); r.origin_offset = Vector3(0, -3.6, 0); r.update_mode = ReflectionProbe.UPDATE_ONCE; r.max_distance = 170.0; r.cull_mask = 1; r.intensity = 1.0; r.ambient_mode = ReflectionProbe.AMBIENT_DISABLED; r.blend_distance = 8.0; add_child(r)
 
 var _orage := 9.0
+var orage_k := 1.0 ## plus petit : la foudre tombe plus souvent
 var _ecl := 0.0
 func _process(dt: float) -> void:
 	super(dt); var cam := get_viewport().get_camera_3d()
@@ -467,8 +468,8 @@ func _process(dt: float) -> void:
 		var p := cam.global_position; var v := (p - _cam_p) / dt; _cam_p = p; if v.length() < 120.0: _cam_v = _cam_v.lerp(v, 1.0 - exp(-dt * 10.0))
 		var dedans: bool = G.vr or (game and game.rig and game.rig.mode == 2 and game.player != null); for m in gouttes: m.set_shader_parameter("vcam", _cam_v); m.set_shader_parameter("pres", 2.2 if dedans else 0.7)
 	_orage -= dt # eclairs doux : une seule lueur, jamais de clignotement
-	if _orage <= 0.0: _orage = randf_range(16.0, 34.0); _ecl = 1.0; get_tree().create_timer(randf_range(0.8, 2.2)).timeout.connect(func(): G.play("tonnerre", null, -7.0, randf_range(0.85, 1.1)))
-	if _ecl > 0.0: _ecl = maxf(0.0, _ecl - dt * 1.5); var e := _ecl * _ecl; ciel.set_shader_parameter("eclair", e * 1.6); moon.light_energy = 0.42 + e * 0.9
+	if _orage <= 0.0: _orage = randf_range(16.0, 34.0) * orage_k; _ecl = 1.0; get_tree().create_timer(randf_range(0.8, 2.2)).timeout.connect(func(): G.play("tonnerre", null, -7.0, randf_range(0.85, 1.1)))
+	if _ecl > 0.0: _ecl = maxf(0.0, _ecl - dt * 1.5); var e := _ecl * _ecl; ciel.set_shader_parameter("eclair", e * 1.6); moon.light_energy = lune_k + e * 0.9
 
 func _physics_process(dt: float) -> void:
 	_robot_vit(dt); _tram_vit(dt); if not game: return

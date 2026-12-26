@@ -287,6 +287,7 @@ func couper() -> void:
 	var fin: float = -i.y[0]; var o := Vector3(0, i.zb, (z + fin) * 0.5)
 	for q in [[Vector3(i.hw * 1.7, i.zs - i.zb, fin - z), Vector3(0, (i.zs + i.zb) * 0.5, (z + fin) * 0.5)], [Vector3(i.cab[4] * 1.5, i.cab[6] - i.zs, maxf(0.3, -i.cab[1] - z)), Vector3(0, (i.cab[6] + i.zs) * 0.5, z + maxf(0.3, -i.cab[1] - z) * 0.5)]]:
 		var s := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = q[0]; s.shape = bx; s.position = q[1] - o; b.add_child(s)
+	if i.has("boite"): var u: float = maxf(z, -i.boite[0]); var s := CollisionShape3D.new(); var bx := BoxShape3D.new(); bx.size = Vector3(i.boite[2] * 1.9, (i.boite[4] - i.boite[3]) * 0.95, -i.boite[1] - u); s.shape = bx; s.position = Vector3(0, (i.boite[3] + i.boite[4]) * 0.5, (u - i.boite[1]) * 0.5) - o; b.add_child(s)
 	c.world.add_child(b); b.global_transform = X * Transform3D(Basis(), o)
 	for w in c.wheels:
 		if w.front: continue

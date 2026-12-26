@@ -8,6 +8,7 @@ const PROPS := { # masse, forme, explosif
 	"toilette": [85.0, "box", false], "caisse": [30.0, "box", false], "baril": [28.0, "cyl", true], "gaz": [34.0, "cyl", true], "pneus": [44.0, "cyl", false], "cone": [4.0, "cyl", false],
 	"paille": [22.0, "box", false], "barriere": [24.0, "box", false], "affiche": [35.0, "box", false], "ballons": [2.0, "pole", false], "dodgem": [230.0, "box", false], "lampadaire": [120.0, "pole", false]}
 const SIGNS := {"stand_tir": "TIR AU PIÉTON", "stand_sucre": "BARBE À PAPA", "stand_chamboule": "CHAMBOULE-TOUT", "stand_loterie": "LOTERIE FATALE"}
+var TOURNEE: GDScript = load("res://scripts/tournee.gd")
 var L: Dictionary
 var H: PackedFloat32Array
 var walk: PackedByteArray
@@ -32,6 +33,8 @@ var ring_mat: ShaderMaterial
 var lamps: Array = []
 var lights: Array = []
 var low := false
+var adherence := 1.0 ## route mouillee : tournee.gd
+var lune_k := 0.80 ## force normale de la lune, entre deux eclairs
 var t := 0.0
 # ce qui change d'un circuit a l'autre
 var kinds := ["clown", "lapin", "visiteur", "ballerine", "hercule"] ## passants
@@ -137,7 +140,7 @@ func build(progress: Callable) -> void:
 		if PROPS.has(o[0]): _prop(o)
 	_garlands()
 	await progress.call(0.88, "On graisse les rails")
-	_probes()
+	_probes(); TOURNEE.ambiance(self)
 
 func _add(mesh: Mesh, xf: Transform3D, parent: Node = self, range_end := 0.0) -> MeshInstance3D:
 	var m := MeshInstance3D.new(); m.mesh = mesh; m.transform = xf; m.layers = 1
@@ -180,7 +183,8 @@ func _sky() -> void:
 	add_child(moon); moon.look_at_from_position(md * 50.0, Vector3.ZERO)
 	apply_quality()
 
-func apply_quality() -> void:
+func apply_quality() -> void: _qualite(); TOURNEE.ambiance(self, false)
+func _qualite() -> void:
 	var q: int = G.cfg.qualite
 	var full := not G.vr
 	var ultra := full and q >= 3

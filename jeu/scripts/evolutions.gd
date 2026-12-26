@@ -56,8 +56,8 @@ static func prend(n: String) -> void:
 	for r in G.cfg.choix: if r[0] == q[0]: r[1] = tirage(q[0]) # les propositions suivantes tiennent compte de ce choix
 
 ## les adversaires s'equipent quand le joueur progresse
-static func rival(difficulte: int) -> Dictionary:
-	var n := clampi(difficulte + int(total() / 4.0) - randi() % 2, 0, 4); var o := {}; var P := PLACES.map(func(x): return x[0]); P.shuffle()
+static func rival(difficulte: int, plus := 0) -> Dictionary:
+	var n := clampi(difficulte + int(total() / 4.0) - randi() % 2 + plus, 0, 4); var o := {}; var P := PLACES.map(func(x): return x[0]); P.shuffle()
 	for i in n: var L := LISTE.keys().filter(func(x): return LISTE[x][0] == P[i] and x != "corne"); o[L[randi() % L.size()]] = clampi(1 + randi() % (1 + difficulte) + int(total() / 14.0), 1, MAX)
 	return o
 
