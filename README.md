@@ -1,0 +1,73 @@
+# Boucherie Foraine
+
+Course, carnage et barbe à papa dans une fête foraine maudite, la nuit. Un jeu Windows à l'esprit de Carmageddon, avec son propre univers, en deux versions : **PC** et **PC VR**.
+
+![Carnage devant les stands](captures/2_carnage.jpg)
+
+Sang et violence de dessin animé à toutes les courses : jeu réservé aux adultes.
+
+## Jouer
+
+1. Télécharge le zip de la dernière version dans [Releases](../../releases/latest) et décompresse-le.
+2. Lance `BoucherieForaine.exe` (écran) ou `BoucherieForaineVR.exe` (casque, avec SteamVR, Quest Link ou Virtual Desktop déjà ouvert).
+
+Il n'y a rien à installer. Il faut une carte graphique compatible Vulkan. Toutes les commandes sont dans [LISEZMOI.txt](LISEZMOI.txt).
+
+## Trois façons de gagner
+
+- Finir les 3 tours du circuit.
+- Envoyer les 5 adversaires à la casse.
+- Vider le parc de ses 320 passants.
+
+Le chrono descend sans arrêt. Chaque passant fauché, chaque choc et chaque cascade rend du temps et des crédits, qui servent à réparer en course et à améliorer les 6 voitures au menu.
+
+## Captures
+
+| | |
+|---|---|
+| ![Grille de départ](captures/1_grille_de_depart.jpg) | ![Sortie de grille](captures/3_sortie_de_grille.jpg) |
+| ![Vue du conducteur](captures/4_vue_conducteur.jpg) | ![La bouche du clown](captures/5_bouche_du_clown.jpg) |
+| ![Course en VR](captures/6_vr_course.jpg) | ![Menu en VR](captures/7_vr_menu.jpg) |
+
+## Commandes principales
+
+| Action | Clavier AZERTY | Manette | VR |
+|---|---|---|---|
+| Accélérer, freiner | Z, S ou flèches | RT, LT | gâchettes |
+| Tourner | Q, D ou flèches | stick gauche | volant attrapé avec le grip, ou stick gauche |
+| Frein à main | Espace | A | X |
+| Nitro | Maj | B ou RB | A |
+| Réparer (payant) | Retour arrière ou E | Y | B |
+| Remettre en piste | R | Select | Y |
+
+## Contenu du dépôt
+
+- `jeu/` : le projet Godot 4.7.2 (GDScript, moteur physique Jolt, rendu Forward+, OpenXR).
+- `outils/` : les scripts Python qui fabriquent les voitures, les passants, les décors, les textures, les sons et la musique.
+- `captures/` : les images de cette page.
+
+## Fabriquer les .exe
+
+Avec Godot 4.7.2 et ses modèles d'export Windows :
+
+```bash
+godot --headless --path jeu --import
+```
+
+```bash
+godot --headless --path jeu --export-release "PC" ../build/BoucherieForaine.exe
+```
+
+```bash
+godot --headless --path jeu --export-release "PC VR" ../build/BoucherieForaineVR.exe
+```
+
+Le dossier `build` doit exister. Les scripts de `outils/` demandent Python avec `bpy` (Blender 5), `numpy`, `scipy`, `scikit-image` et `Pillow`, plus `ffmpeg` pour la musique. Ils ne sont utiles que pour refaire les modèles ou les sons, déjà présents dans `jeu/assets`.
+
+## Mises à jour légères
+
+Au démarrage, le jeu charge les fichiers `maj_*.pck` posés à côté du .exe. Une correction pèse ainsi quelques Ko au lieu de 150 Mo.
+
+## Crédits
+
+Modèles, textures, sons et musique sont originaux et fabriqués par les scripts de ce dépôt. Les polices Creepster, Rye et Barlow Condensed sont sous licence libre OFL. Ce jeu n'est lié ni à Carmageddon ni à ses éditeurs, et n'en reprend aucun fichier.

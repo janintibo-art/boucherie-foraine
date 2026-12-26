@@ -1,0 +1,233 @@
+extends Node
+## Reglages, commandes, sons, matieres et ressources partagees.
+const SAVE := "user://boucherie.cfg"
+const CARS := ["faucheuse", "corbillard", "glacier", "tamponneuse", "barbapapa", "bolide"]
+const SPECS := {
+	"faucheuse": {"nom": "LA FAUCHEUSE", "txt": "Lame de chasse-victimes, V8 compressé, aucune pitié.", "mass": 1500.0, "acc": 14.5, "vmax": 66.0, "grip": 1.70, "armor": 1.0, "c1": Color(0.52, 0.015, 0.02), "c2": Color(0.02, 0.02, 0.022), "m": 0.55},
+	"corbillard": {"nom": "LE CORBILLARD EXPRESS", "txt": "Il livre le client avant même de l'avoir ramassé.", "mass": 2100.0, "acc": 11.8, "vmax": 60.0, "grip": 1.55, "armor": 1.45, "c1": Color(0.022, 0.02, 0.035), "c2": Color(0.09, 0.02, 0.13), "m": 0.6},
+	"glacier": {"nom": "LE GLACIER DU DIABLE", "txt": "Parfum du jour : piéton. Supplément coulis offert.", "mass": 2600.0, "acc": 11.0, "vmax": 54.0, "grip": 1.50, "armor": 1.7, "c1": Color(0.62, 0.40, 0.46), "c2": Color(0.10, 0.42, 0.48), "m": 0.1},
+	"tamponneuse": {"nom": "TAMPONNEUSE XXL", "txt": "Échappée de son manège. Rebondit, tamponne, recommence.", "mass": 1350.0, "acc": 13.8, "vmax": 58.0, "grip": 1.75, "armor": 1.35, "c1": Color(0.02, 0.17, 0.62), "c2": Color(0.65, 0.42, 0.02), "m": 0.65},
+	"barbapapa": {"nom": "MONSTRE À PAPA", "txt": "Trois tonnes de sucre filé sur pneus de tracteur.", "mass": 3200.0, "acc": 11.2, "vmax": 52.0, "grip": 1.60, "armor": 2.1, "c1": Color(0.62, 0.06, 0.32), "c2": Color(0.03, 0.03, 0.035), "m": 0.35},
+	"bolide": {"nom": "LE BOLIDE À BOZO", "txt": "Petit, nerveux, avec une clé dans le dos et un grain.", "mass": 1100.0, "acc": 16.0, "vmax": 68.0, "grip": 1.80, "armor": 0.75, "c1": Color(0.68, 0.36, 0.01), "c2": Color(0.50, 0.02, 0.03), "m": 0.3},
+}
+const UPS := [["blindage", "BLINDAGE", "Encaisse mieux les chocs"], ["moteur", "MOTEUR", "Accélère plus fort, roule plus vite"], ["pneus", "PNEUS", "Accroche mieux dans les virages"]]
+var vr := false
+var sans_casque := false
+var demo := {}
+var cfg := {"voiture": 0, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "qualite": 2, "musique": 7, "effets": 9, "gore": 2, "difficulte": 1, "secousses": 1, "plein_ecran": 1, "vignette": 1, "horizon": 1, "meilleur": 0}
+var car_info := {}
+var f_title: FontFile
+var f_sign: FontFile
+var f_ui: FontFile
+var f_bold: FontFile
+var _tex := {}
+var _snd := {}
+var _mat := {}
+var _p3: Array[AudioStreamPlayer3D] = []
+var _p2: Array[AudioStreamPlayer] = []
+var _i3 := 0
+var _i2 := 0
+var _last := {}
+var music: AudioStreamPlayer
+
+func _init() -> void:
+	vr = OS.has_feature("vr") or "--vr" in OS.get_cmdline_user_args()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--") and "=" in a:
+			demo[a.substr(2).get_slice("=", 0)] = a.substr(a.find("=") + 1)
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if vr: cfg.qualite = 1
+	var c := ConfigFile.new()
+	if demo.is_empty() and c.load(SAVE) == OK:
+		for k in cfg: cfg[k] = c.get_value("jeu", _ck(k), cfg[k])
+	f_title = load("res://assets/fonts/Creepster-Regular.ttf")
+	f_sign = load("res://assets/fonts/Rye-Regular.ttf")
+	f_ui = load("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
+	f_bold = load("res://assets/fonts/BarlowCondensed-Bold.ttf")
+	car_info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json"))
+	_buses(); _inputs()
+	for i in 28:
+		var p := AudioStreamPlayer3D.new(); p.bus = "Effets"; p.unit_size = 9.0; p.max_distance = 160.0; p.attenuation_filter_cutoff_hz = 9000.0; p.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(p); _p3.append(p)
+	for i in 8:
+		var p := AudioStreamPlayer.new(); p.bus = "Effets"; add_child(p); _p2.append(p)
+	music = AudioStreamPlayer.new(); music.bus = "Musique"; add_child(music)
+	apply_cfg()
+
+## dossier du jeu (a cote du .exe) s'il accepte l'ecriture, sinon le dossier personnel
+var _dos := ""
+func dossier() -> String:
+	if _dos != "": return _dos
+	_dos = OS.get_executable_path().get_base_dir() if not OS.has_feature("editor") else OS.get_user_data_dir()
+	var f := FileAccess.open(_dos.path_join("mesures.txt"), FileAccess.WRITE)
+	if f == null: _dos = OS.get_user_data_dir()
+	return _dos
+
+## la qualite d'image est retenue a part pour la VR ; credits, voitures et ameliorations sont communs
+func _ck(k: String) -> String: return "qualite_vr" if vr and k == "qualite" else k
+func save() -> void:
+	if not demo.is_empty(): return
+	var c := ConfigFile.new(); c.load(SAVE) # garde les reglages de l'autre version (PC ou VR)
+	for k in cfg: c.set_value("jeu", _ck(k), cfg[k])
+	c.save(SAVE)
+
+func _buses() -> void:
+	for n in ["Musique", "Effets"]:
+		if AudioServer.get_bus_index(n) < 0:
+			AudioServer.add_bus(); AudioServer.set_bus_name(AudioServer.bus_count - 1, n); AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
+	var l := AudioEffectHardLimiter.new(); l.ceiling_db = -0.5; AudioServer.add_bus_effect(0, l)
+	var r := AudioEffectReverb.new(); r.room_size = 0.55; r.wet = 0.10; r.dry = 1.0; r.damping = 0.6; AudioServer.add_bus_effect(AudioServer.get_bus_index("Effets"), r)
+
+func apply_cfg() -> void:
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Musique"), linear_to_db(pow(cfg.musique / 10.0, 1.6) * 0.7 + 0.00001))
+	AudioServer.set_bus_volume_db(AudioServer.get_bus_index("Effets"), linear_to_db(pow(cfg.effets / 10.0, 1.4) + 0.00001))
+	if DisplayServer.get_name() != "headless" and demo.is_empty() and not vr:
+		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if cfg.plein_ecran else DisplayServer.WINDOW_MODE_WINDOWED
+		if DisplayServer.window_get_mode() != want: DisplayServer.window_set_mode(want)
+
+func key(a: String, keys: Array, btn := [], axes := []) -> void:
+	if not InputMap.has_action(a): InputMap.add_action(a, 0.15)
+	for k in keys:
+		var e := InputEventKey.new(); e.physical_keycode = k; InputMap.action_add_event(a, e)
+	for b in btn:
+		var e := InputEventJoypadButton.new(); e.button_index = b; e.device = -1; InputMap.action_add_event(a, e)
+	for x in axes:
+		var e := InputEventJoypadMotion.new(); e.axis = x[0]; e.axis_value = x[1]; e.device = -1; InputMap.action_add_event(a, e)
+
+func _inputs() -> void:
+	# touches physiques : ZQSD sur un clavier AZERTY = WASD sur un QWERTY
+	key("gaz", [KEY_W, KEY_UP], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]])
+	key("frein", [KEY_S, KEY_DOWN], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]])
+	key("gauche", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]])
+	key("droite", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]])
+	key("frein_main", [KEY_SPACE], [JOY_BUTTON_A])
+	key("nitro", [KEY_SHIFT], [JOY_BUTTON_B, JOY_BUTTON_RIGHT_SHOULDER])
+	key("reparer", [KEY_BACKSPACE, KEY_E], [JOY_BUTTON_Y])
+	key("replacer", [KEY_R], [JOY_BUTTON_BACK])
+	key("camera", [KEY_C], [JOY_BUTTON_X])
+	key("arriere", [KEY_V], [JOY_BUTTON_RIGHT_STICK])
+	key("klaxon", [KEY_H], [JOY_BUTTON_LEFT_STICK, JOY_BUTTON_LEFT_SHOULDER])
+	key("pause", [KEY_ESCAPE, KEY_P], [JOY_BUTTON_START])
+	key("m_haut", [KEY_W, KEY_UP], [JOY_BUTTON_DPAD_UP], [[JOY_AXIS_LEFT_Y, -1.0]])
+	key("m_bas", [KEY_S, KEY_DOWN], [JOY_BUTTON_DPAD_DOWN], [[JOY_AXIS_LEFT_Y, 1.0]])
+	key("m_gauche", [KEY_A, KEY_LEFT], [JOY_BUTTON_DPAD_LEFT], [[JOY_AXIS_LEFT_X, -1.0]])
+	key("m_droite", [KEY_D, KEY_RIGHT], [JOY_BUTTON_DPAD_RIGHT], [[JOY_AXIS_LEFT_X, 1.0]])
+	key("m_ok", [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE], [JOY_BUTTON_A])
+	key("m_retour", [KEY_ESCAPE, KEY_BACKSPACE], [JOY_BUTTON_B])
+
+func tex(n: String) -> Texture2D:
+	if not _tex.has(n): _tex[n] = load("res://assets/tex/%s.png" % n)
+	return _tex[n]
+
+func snd(n: String, loop := false) -> AudioStream:
+	var k := n + ("*" if loop else "")
+	if _snd.has(k): return _snd[k]
+	var p := "res://assets/snd/%s.wav" % n
+	if not ResourceLoader.exists(p): p = "res://assets/snd/%s.ogg" % n
+	var s: AudioStream = load(p)
+	if loop:
+		s = s.duplicate()
+		if s is AudioStreamWAV:
+			s.loop_mode = AudioStreamWAV.LOOP_FORWARD; s.loop_begin = 0; s.loop_end = int(s.get_length() * s.mix_rate) - 1
+		else: s.loop = true
+	_snd[k] = s
+	return s
+
+## son ponctuel ; gap = delai minimal entre deux memes sons
+func play(n: String, pos = null, db := 0.0, pitch := 1.0, gap := 0.03) -> void:
+	var t := Time.get_ticks_msec() * 0.001
+	if t - _last.get(n, -9.0) < gap: return
+	_last[n] = t
+	if pos == null:
+		var p := _p2[_i2]; _i2 = (_i2 + 1) % _p2.size(); p.stream = snd(n); p.volume_db = db; p.pitch_scale = pitch; p.play()
+	else:
+		var p := _p3[_i3]; _i3 = (_i3 + 1) % _p3.size(); p.stream = snd(n); p.volume_db = db; p.pitch_scale = pitch; p.global_position = pos; p.play()
+
+func shader(n: String) -> Shader: return load("res://shaders/%s.gdshader" % n)
+
+func neon(c: Color, e := 5.0, chase := 0.0, fl := 0.22) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = shader("neon")
+	m.set_shader_parameter("color", c); m.set_shader_parameter("energy", e * 0.55); m.set_shader_parameter("chase", chase); m.set_shader_parameter("flicker", fl)
+	return m
+
+func std(c: Color, r := 0.6, m := 0.0, grime := true, scale := 0.35) -> StandardMaterial3D:
+	var s := StandardMaterial3D.new(); s.albedo_color = c; s.roughness = r; s.metallic = m
+	if grime:
+		s.uv1_triplanar = true; s.uv1_scale = Vector3.ONE * scale; s.albedo_texture = tex("grime"); s.roughness_texture = tex("rough"); s.roughness = minf(1.0, r * 1.5)
+	return s
+
+## matieres du decor, par nom de matiere du modele 3D
+func mat(n: String) -> Material:
+	if _mat.has(n): return _mat[n]
+	var m: Material
+	match n:
+		"neon": m = neon(Color(0.02, 0.85, 1.0), 4.2)
+		"neon2": m = neon(Color(1.0, 0.03, 0.42), 4.2)
+		"neon_v": m = neon(Color(0.12, 1.0, 0.10), 4.0)
+		"bulb": m = neon(Color(1.0, 0.56, 0.20), 4.6, 2.2, 0.08)
+		"fil": m = neon(Color(1.0, 0.60, 0.24), 5.5, 0.0, 0.0)
+		"headlight": m = neon(Color(1.0, 0.93, 0.78), 7.0, 0.0, 0.0)
+		"taillight": m = neon(Color(1.0, 0.02, 0.01), 5.0, 0.0, 0.0)
+		"fenetre": m = neon(Color(1.0, 0.45, 0.08), 1.6, 0.0, 0.6)
+		"oeil": m = neon(Color(1.0, 0.62, 0.02), 3.2, 0.0, 0.0)
+		"nez": m = neon(Color(1.0, 0.02, 0.01), 1.7, 0.0, 0.0)
+		"wood", "planche", "ecorce", "ardoise":
+			var c: Color = {"wood": Color(0.42, 0.24, 0.12), "planche": Color(0.34, 0.22, 0.15), "ecorce": Color(0.14, 0.11, 0.09), "ardoise": Color(0.13, 0.12, 0.20)}[n]
+			m = std(c, 0.8, 0.0, true, 0.42); m.albedo_texture = tex("wood"); m.normal_enabled = true; m.normal_texture = tex("wood_n"); m.normal_scale = 0.9
+		"canvas_r", "canvas_w":
+			m = std(Color(0.52, 0.022, 0.03) if n == "canvas_r" else Color(0.74, 0.66, 0.52), 0.8, 0.0, true, 0.09); m.backlight_enabled = true; m.backlight = Color(0.30, 0.02, 0.02) if n == "canvas_r" else Color(0.34, 0.27, 0.18); m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		"metal": m = std(Color(0.40, 0.40, 0.42), 0.36, 0.9)
+		"chrome": m = std(Color(0.85, 0.85, 0.87), 0.10, 1.0, false)
+		"gold": m = std(Color(0.85, 0.52, 0.15), 0.26, 1.0)
+		"dark": m = std(Color(0.03, 0.03, 0.036), 0.5, 0.3)
+		"black": m = std(Color(0.004, 0.004, 0.005), 0.95, 0.0, false)
+		"white": m = std(Color(0.70, 0.68, 0.62), 0.42)
+		"red": m = std(Color(0.52, 0.02, 0.02), 0.36)
+		"yellow": m = std(Color(0.80, 0.48, 0.03), 0.4)
+		"blue": m = std(Color(0.03, 0.13, 0.50), 0.4)
+		"green": m = std(Color(0.03, 0.26, 0.08), 0.5)
+		"pink": m = std(Color(0.80, 0.18, 0.40), 0.55)
+		"purple": m = std(Color(0.22, 0.03, 0.34), 0.45)
+		"orange": m = std(Color(0.90, 0.24, 0.02), 0.45)
+		"baril": m = std(Color(0.48, 0.03, 0.025), 0.42, 0.35, true, 0.9)
+		"concrete": m = std(Color(0.32, 0.31, 0.31), 0.9)
+		"bone": m = std(Color(0.76, 0.70, 0.53), 0.5, 0.0, true, 0.25)
+		"gore": m = std(Color(0.34, 0.0, 0.01), 0.14, 0.0, false)
+		"rubber": m = std(Color(0.022, 0.022, 0.024), 0.85, 0.0, false)
+		"paille": m = std(Color(0.60, 0.44, 0.15), 0.95, 0.0, true, 1.6)
+		"peluche": m = std(Color(0.38, 0.20, 0.09), 1.0, 0.0, true, 1.2); m.rim_enabled = true; m.rim = 0.5
+		"visage": m = std(Color(0.86, 0.82, 0.74), 0.42, 0.0, true, 0.13)
+		"levre": m = std(Color(0.66, 0.01, 0.015), 0.16, 0.0, false); m.clearcoat_enabled = true
+		"cheveux": m = std(Color(0.03, 0.44, 0.09), 0.9, 0.0, true, 0.6)
+		"zombie": m = std(Color(0.34, 0.46, 0.25), 0.55, 0.0, true, 0.7)
+		"cadeau": m = std(Color(0.42, 0.03, 0.62), 0.25, 0.2, false); m.emission_enabled = true; m.emission = Color(0.45, 0.03, 0.75); m.emission_energy_multiplier = 0.55
+		"ruban": m = neon(Color(1.0, 0.66, 0.08), 2.2, 0.0, 0.0)
+		"tint": m = std(Color(0.62, 0.03, 0.03), 0.24, 0.3); m.clearcoat_enabled = true
+		"vitre":
+			m = StandardMaterial3D.new(); m.albedo_color = Color(0.35, 0.45, 0.45, 0.22); m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; m.roughness = 0.05
+		"affiche":
+			m = ShaderMaterial.new(); m.shader = shader("poster"); m.set_shader_parameter("tex", tex("posters"))
+		_:
+			if n.ends_with("_b"): m = std({"red": Color(0.85, 0.02, 0.02), "yellow": Color(0.9, 0.6, 0.03), "blue": Color(0.03, 0.15, 0.8), "pink": Color(0.9, 0.2, 0.5), "green": Color(0.05, 0.6, 0.12)}[n.trim_suffix("_b")], 0.12, 0.0, false)
+			else: m = std(Color(0.5, 0.5, 0.5))
+	_mat[n] = m
+	return m
+
+var _scn := {}
+## pieces d'un modele : { nom : [Mesh, Transform3D] }, matieres du jeu deja posees
+func model(path: String, mats := true) -> Dictionary:
+	if _scn.has(path): return _scn[path]
+	var root: Node = load(path).instantiate()
+	var out := {}
+	for c in root.find_children("*", "", true, false):
+		if c is MeshInstance3D:
+			if mats:
+				for i in c.mesh.get_surface_count():
+					var sm: Material = c.mesh.surface_get_material(i)
+					if sm: c.mesh.surface_set_material(i, mat(sm.resource_name))
+			out[String(c.name)] = [c.mesh, c.transform]
+		elif c is Node3D: out[String(c.name)] = [null, c.transform]
+	root.free()
+	_scn[path] = out
+	return out

@@ -1,0 +1,12 @@
+* text=auto
+*.sh text eol=lf
+LISEZMOI.txt text eol=crlf
+*.glb binary
+*.png binary
+*.jpg binary
+*.ico binary
+*.wav binary
+*.ogg binary
+*.ttf binary
+*.bin binary
+*.res binary

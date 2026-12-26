@@ -1,0 +1,60 @@
+BOUCHERIE FORAINE - version 1
+Course, carnage et barbe à papa, dans une fête foraine maudite, la nuit.
+
+LANCER LE JEU
+  BoucherieForaine.exe     version PC, écran, clavier, souris ou manette
+  BoucherieForaineVR.exe   version PC VR, à lancer casque branché avec SteamVR, Meta Quest Link ou Virtual Desktop déjà ouvert
+Aucune installation. Au premier lancement, la carte graphique prépare les images : le chargement est plus long que les fois suivantes.
+Windows peut afficher un avertissement SmartScreen parce que les .exe ne sont pas signés : Informations complémentaires, puis Exécuter quand même.
+
+GAGNER, AU CHOIX
+  1. Finir les 3 tours du circuit en passant les portes vertes.
+  2. Envoyer les 5 adversaires à la casse.
+  3. Vider le parc de tous ses passants.
+Le chrono descend sans arrêt. Chaque passant fauché, chaque porte, chaque choc réussi et chaque cascade rend du temps et des crédits.
+Les crédits servent à réparer pendant la course. Tout ce que tu gagnes va aussi en banque pour les améliorations du menu.
+Les paquets violets donnent un cadeau tiré au sort. Certains sont des pièges.
+
+COMMANDES PC (clavier AZERTY)        MANETTE
+  Accélérer / freiner   Z / S ou flèches     RT / LT
+  Tourner               Q / D ou flèches     stick gauche
+  Frein à main          Espace               A
+  Nitro                 Maj                  B ou RB
+  Réparer (payant)      Retour arrière ou E  Y
+  Remettre en piste     R                    Select
+  Caméra                C                    X
+  Regarder derrière     V                    clic stick droit
+  Klaxon                H                    LB
+  Pause                 Échap                Start
+
+COMMANDES VR (manettes Quest, Pico et HP)
+  Accélérer / freiner   gâchette droite / gâchette gauche
+  Tourner               attraper le volant avec le bouton de côté (grip), ou stick gauche
+  Frein à main          X
+  Nitro                 A
+  Réparer (payant)      B
+  Remettre en piste     Y
+  Recentrer la vue      clic stick droit
+  Klaxon                clic stick gauche
+  Pause                 bouton menu
+Manettes Valve Index : frein à main A gauche, remettre en piste B gauche, pause en appuyant fort sur le pavé tactile gauche.
+Manettes HTC Vive et Windows Mixed Reality : frein à main pavé gauche, nitro pavé droit, pause menu gauche, réparer menu droit.
+"Remettre en piste" et "Recentrer la vue" sont aussi dans le menu Pause.
+Confort, dans Options : bords assombris quand ça tourne, et horizon stable (la voiture penche, pas ta tête). Les deux sont activés au départ.
+
+RÉGLAGES
+Menu Options : qualité des images (basse, moyenne, haute), dose de sang, volume, secousses, plein écran.
+La finesse de la 3D baisse toute seule quand la carte graphique ne suit pas. Si ça rame encore, baisse la qualité des images.
+Les réglages et la banque sont dans %APPDATA%\Godot\app_userdata\Boucherie Foraine\boucherie.cfg et servent aux deux versions.
+
+CAPTURES ET RELEVÉ DE FLUIDITÉ
+F12 prend une capture d'écran (version PC), rangée dans le dossier captures à côté du jeu.
+Pendant la course, le jeu note sa fluidité dans mesures.txt, à côté du jeu. Ce fichier reste sur ton PC et sert à régler la suite.
+
+MISES À JOUR
+Les prochaines seront de petits fichiers maj_2.pck, maj_3.pck, à poser à côté des .exe. Le jeu les prend tout seul, sans tout retélécharger.
+
+CONTENU DU DOSSIER
+  sources/jeu       projet Godot 4.7.2 (ouvrir project.godot)
+  sources/outils    scripts Python qui fabriquent voitures, passants, décors, textures et sons (Blender 5 en module Python)
+Les polices Creepster, Rye et Barlow Condensed sont sous licence libre OFL (texte dans sources/jeu/assets/fonts).

@@ -1,0 +1,13 @@
+.godot/
+build/
+base_v*/
+__pycache__/
+*.pyc
+*.exe
+*.pck
+*.zip
+mesures.txt
+/game
+/tools
+/livraison/
+/outils/essais/
