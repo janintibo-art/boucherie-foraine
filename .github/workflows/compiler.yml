@@ -1,0 +1,76 @@
+name: Compiler et publier
+
+# Se lance uniquement à la demande :
+#   gh workflow run compiler.yml -R janintibo-art/boucherie-foraine -f version=v1
+# Compile les deux .exe, joue une partie de contrôle, puis publie le zip dans Releases.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version à publier (v1, v2...)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publier
+
+jobs:
+  compiler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERSION: ${{ inputs.version }}
+      GODOT: "4.7.2"
+      SOMME_GODOT: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
+      SOMME_MODELES: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
+    steps:
+      - name: Vérifier le numéro de version
+        run: |
+          if [[ ! "$VERSION" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then echo "::error::Il faut une version comme v1 ou v1.2"; exit 1; fi
+
+      - name: Récupérer les sources
+        uses: actions/checkout@v6
+
+      - name: Installer Godot et ses modèles d'export Windows
+        run: |
+          mkdir -p "$RUNNER_TEMP/godot" && cd "$RUNNER_TEMP/godot"
+          base="https://github.com/godotengine/godot/releases/download/$GODOT-stable"
+          curl -fsSL --retry 3 -o godot.zip "$base/Godot_v$GODOT-stable_linux.x86_64.zip"
+          curl -fsSL --retry 3 -o modeles.tpz "$base/Godot_v$GODOT-stable_export_templates.tpz"
+          echo "$SOMME_GODOT  godot.zip" | sha512sum -c -
+          echo "$SOMME_MODELES  modeles.tpz" | sha512sum -c -
+          unzip -q godot.zip
+          sudo install -m 755 "Godot_v$GODOT-stable_linux.x86_64" /usr/local/bin/godot
+          modeles="$HOME/.local/share/godot/export_templates/$GODOT.stable"
+          mkdir -p "$modeles"
+          unzip -q -o -j modeles.tpz "templates/windows_*_x86_64*.exe" templates/version.txt -d "$modeles"
+
+      - name: Compiler les deux .exe
+        run: |
+          mkdir -p build
+          godot --headless --path jeu --import
+          godot --headless --path jeu --export-release "PC" ../build/BoucherieForaine.exe
+          godot --headless --path jeu --export-release "PC VR" ../build/BoucherieForaineVR.exe
+          for f in build/BoucherieForaine.exe build/BoucherieForaineVR.exe; do
+            if [ "$(stat -c %s "$f")" -lt 100000000 ]; then echo "::error::$f est incomplet"; exit 1; fi
+          done
+
+      - name: Jouer une partie de contrôle
+        run: |
+          timeout 300 godot --headless --audio-driver Dummy --fixed-fps 60 --path jeu res://dev/parcours.tscn > parcours.log 2>&1 || true
+          if ! grep -q "PARCOURS TERMINE" parcours.log || grep -q "SCRIPT ERROR" parcours.log; then tail -50 parcours.log; echo "::error::La partie de contrôle a échoué"; exit 1; fi
+
+      - name: Faire le zip
+        run: |
+          mkdir -p zip/boucherie_foraine
+          cp build/BoucherieForaine.exe build/BoucherieForaineVR.exe LISEZMOI.txt zip/boucherie_foraine/
+          cd zip && zip -q -r "../boucherie_foraine_$VERSION.zip" boucherie_foraine
+
+      - name: Publier dans Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$VERSION" "boucherie_foraine_$VERSION.zip" --target "$GITHUB_SHA" --title "Boucherie Foraine $VERSION" --notes-file NOUVEAUTES.md

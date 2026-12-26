@@ -54,7 +54,7 @@ Pendant la course, le jeu note sa fluidité dans mesures.txt, à côté du jeu. 
 MISES À JOUR
 Les prochaines seront de petits fichiers maj_2.pck, maj_3.pck, à poser à côté des .exe. Le jeu les prend tout seul, sans tout retélécharger.
 
-CONTENU DU DOSSIER
-  sources/jeu       projet Godot 4.7.2 (ouvrir project.godot)
-  sources/outils    scripts Python qui fabriquent voitures, passants, décors, textures et sons (Blender 5 en module Python)
-Les polices Creepster, Rye et Barlow Condensed sont sous licence libre OFL (texte dans sources/jeu/assets/fonts).
+SOURCES
+Le projet Godot 4.7.2 et les scripts Python qui fabriquent voitures, passants, décors, textures et sons sont ici :
+https://github.com/janintibo-art/boucherie-foraine
+Les polices Creepster, Rye et Barlow Condensed sont sous licence libre OFL (texte dans jeu/assets/fonts des sources).

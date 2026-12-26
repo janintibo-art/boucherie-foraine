@@ -48,7 +48,13 @@ Le chrono descend sans arrêt. Chaque passant fauché, chaque choc et chaque cas
 
 ## Fabriquer les .exe
 
-Avec Godot 4.7.2 et ses modèles d'export Windows :
+Sans rien installer, GitHub compile les deux .exe et publie le zip dans Releases :
+
+```bash
+gh workflow run compiler.yml -R janintibo-art/boucherie-foraine -f version=v1
+```
+
+Sur un ordinateur, avec Godot 4.7.2 et ses modèles d'export Windows :
 
 ```bash
 godot --headless --path jeu --import
