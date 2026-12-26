@@ -341,7 +341,8 @@ func _couperet(C: Vector3, dir: Vector3) -> void:
 	for c in game.cars:
 		var q: Vector3 = c.global_position - C; var l := absf(q.dot(dir)); var w := absf(q.dot(e)); var pl: bool = c == game.player
 		if l < 5.4 and w < 1.0 + c.half.x and q.y < 3.0:
-			c.linear_velocity = Vector3(c.linear_velocity.x * 0.12, -3.0, c.linear_velocity.z * 0.12); c.hurt(58.0 / c.armor * (0.05 if c.tank > 0.0 else 1.0), null); for k in 3: c.dent(Vector3(randf_range(-0.5, 0.5), c.half.y * 1.9, randf_range(-1.0, 1.0)), Vector3(0, -1, 0), 14.0)
+			c.linear_velocity = Vector3(c.linear_velocity.x * 0.12, -3.0, c.linear_velocity.z * 0.12); var d: float = 58.0 / c.armor * (0.05 if c.tank > 0.0 else 1.0); for k in 3: c.dent(Vector3(randf_range(-0.5, 0.5), c.half.y * 1.9, randf_range(-1.0, 1.0)), Vector3(0, -1, 0), 14.0)
+			c.casse.dv_mort = 20.0; c.casse.use("chassis", d * c.fragile.get("chassis", 1.0)); c.hurt(d * 0.45, null) # le chassis encaisse : une voiture deja pliee finit en deux morceaux
 			fx.sparks(c.global_position + Vector3.UP, Vector3.UP * 4.0, 60); if pl: game.msg("COUPÉ EN TRANCHES", Color(1.0, 0.12, 0.05), true); game.shake(1.3)
 		elif q.length() < 11.0:
 			c.apply_central_impulse((q.normalized() + Vector3.UP * 0.9) * c.mass * 4.0 * (1.0 - q.length() / 11.0)); if pl and c.speed > 9.0 and game.running: game.award("ESQUIVE DU BOUCHER", 600, 5.0, Color(0.4, 1.0, 1.0))

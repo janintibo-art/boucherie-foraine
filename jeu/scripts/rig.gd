@@ -115,9 +115,15 @@ func _process(dt: float) -> void:
 		if mode == 1: cam.rotate_object_local(Vector3.RIGHT, -0.10)
 		cam.fov = lerpf(cam.fov, 76.0 + clampf(sp / 60.0, 0, 1) * 16.0, 1.0 - exp(-dt * 4.0))
 
+## au garage, la camera tourne jusqu'a la piece choisie : angle autour de la voiture, hauteur, recul
+const VUES := {"avant": Vector3(4.18, 1.30, 5.9), "flancs": Vector3(3.35, 1.25, 5.7), "meca": Vector3(2.25, 1.95, 6.0), "toit": Vector3(3.85, 2.75, 6.0)}
+var vise := ""
+var _vue := Vector3(2.55, 1.55, 6.2)
+var _dec := 1.25
 func _showcase(dt: float, X: Transform3D) -> void:
-	show_t += dt; var a := 2.55 + sin(show_t * 0.16) * 0.85; var p := X.origin + Vector3(cos(a) * 6.2, 1.55 + 0.35 * sin(show_t * 0.23), sin(a) * 6.2).rotated(Vector3.UP, X.basis.get_euler().y); p.y = maxf(p.y, car.world.height(p.x, p.z) + 0.5)
-	cam.position = p; cam.fov = 50.0; cam.look_at(X.origin + Vector3(0, 0.95, 0)); cam.translate_object_local(Vector3(-1.25, 0, 0)) if not G.vr else null
+	show_t += dt; var c: Vector3 = VUES[vise] + Vector3(sin(show_t * 0.5) * 0.10, 0, 0) if VUES.has(vise) else Vector3(2.55 + sin(show_t * 0.16) * 0.85, 1.55 + 0.35 * sin(show_t * 0.23), 6.2)
+	_vue = _vue.lerp(c, 1.0 - exp(-dt * 3.2)); var p := X.origin + Vector3(cos(_vue.x) * _vue.z, _vue.y, sin(_vue.x) * _vue.z).rotated(Vector3.UP, X.basis.get_euler().y); p.y = maxf(p.y, car.world.height(p.x, p.z) + 0.5)
+	cam.position = p; cam.fov = 50.0; cam.look_at(X.origin + Vector3(0, 0.95, 0)); _dec = lerpf(_dec, {"avant": 2.05, "flancs": 1.55, "toit": 1.75}.get(vise, 1.25), 1.0 - exp(-dt * 3.2)); cam.translate_object_local(Vector3(-_dec, 0, 0)) if not G.vr else null # le menu occupe la gauche de l'ecran
 
 # ------------------------------------------------------------------ VR
 func btn(h: String, b: String) -> bool: return hands.has(h) and hands[h].is_button_pressed(b)

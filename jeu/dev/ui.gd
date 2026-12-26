@@ -7,8 +7,11 @@ func _ready() -> void:
 	main = load("res://main.tscn").instantiate(); add_child(main)
 	while not main.ready_: await get_tree().process_frame
 	print("pret ", Time.get_ticks_msec(), " menu ", main.menu.size, main.menu.is_visible_in_tree(), " hud ", main.hud.size, main.hud.is_visible_in_tree())
-	var P := {"titre": "titre", "options": "options", "commandes": "commandes", "ameliorations": "ameliorations"}
-	for p in P: main.menu.open(p); await _cap("menu_" + p)
+	const E := preload("res://scripts/evolutions.gd")
+	for p in ["titre", "options", "commandes", "garage", "sauvegarde"]: main.menu.open(p); await _cap("menu_" + p)
+	G.cfg.banque = 48250; G.cfg.victoires = 3; G.cfg.courses = 7; G.cfg.date = "2026-12-26 15:20:00"; G.cfg.blindage = 2; G.cfg.moteur = 5; G.cfg.evo["corbillard"] = {"gagne": {"belier": 2, "scies": 1, "lames": 3, "corne": 1, "bloc": 1}, "monte": {"avant": "belier", "flancs": "lames", "toit": "corne"}}
+	main.menu.open("garage"); await _cap("menu_garage2"); main.menu.nav(4, 0); await _cap("menu_garage3"); main.menu.open("sauvegarde"); await _cap("menu_sauvegarde2")
+	E.offre("corbillard"); E.offre("corbillard"); main.menu.open("evolution"); main.menu.nav(1, 0); await _cap("menu_evolution"); G.cfg.choix = []
 	main.menu.open("titre"); main._play(); main.auto_drive = true; var g: Game = main.game
 	for i in 90: await get_tree().physics_frame
 	await _cap("hud_depart")
@@ -16,11 +19,15 @@ func _ready() -> void:
 	for i in 700:
 		await get_tree().physics_frame
 		if g.running: Ai.drive(g.player, 1.0 / 60.0, g)
-	g.player.health = 42.0; g.credits = 2350; g.combo = 6; g.combo_t = 1.0; g.player.tank = 9.0; g.crowd.trance = 5.0; g.msg("CARNAGE !", Color(1.0, 0.12, 0.08), true); g.award("TÔLE FROISSÉE", 240, 3.0)
+	var k: RefCounted = g.player.casse; k.use("moteur", 66.0); k.use("direction", 35.0); k.use("chassis", 22.0); k.use_roue(g.player.wheels[1], 60.0); g.player.arrache_roue(g.player.wheels[2]) if g.player.has_method("arrache_roue") else null; g.credits = 2350
+	for i in 3: g.cars[i].casse.partout([30.0, 65.0, 12.0][i])
+	g.cars[3].wreck(g.player); g.combo = 6; g.combo_t = 1.0; g.player.tank = 9.0; g.crowd.trance = 5.0; g.msg("CARNAGE !", Color(1.0, 0.12, 0.08), true); g.award("TÔLE FROISSÉE", 240, 3.0)
 	for i in 4: main.hud.splats.append({"p": Vector2(randf(), randf()), "z": 300.0, "r": randf() * TAU, "a": 1.0, "t": i % 3})
 	print("hud ", main.hud.size, main.hud.is_visible_in_tree(), " joueur ", g.player != null)
-	await _cap("hud_course"); g.finish(true, "SEUL AU VOLANT", "Tous les adversaires sont des compressions de César.")
-	for i in 60: await get_tree().physics_frame
+	await _cap("hud_course"); g.player.casse.use("moteur", 400.0); g.player.apres_choc(null, 5.0)
+	for i in 20: await get_tree().physics_frame
+	await _cap("hud_panne"); g.wrecks = 3; g.place = 1; g.finish(true, "DERNIER SURVIVANT", "Plus rien ne roule, à part toi.")
+	for i in 100: await get_tree().physics_frame
 	await _cap("hud_fin"); main._pause(true); await _cap("menu_pause"); get_tree().quit()
 func _cap(n: String) -> void:
 	for i in 3: await get_tree().process_frame

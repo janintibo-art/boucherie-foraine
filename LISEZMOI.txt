@@ -1,4 +1,4 @@
-BOUCHERIE FORAINE - version 3
+BOUCHERIE FORAINE - version 4
 Course, carnage et barbe à papa, dans une fête foraine maudite ou dans une ville cyberpunk, la nuit.
 
 LANCER LE JEU
@@ -20,24 +20,55 @@ Dans le menu, va sur la ligne CIRCUIT et appuie à gauche ou à droite : le déc
     Le tube : la voiture colle aux parois, tu peux rouler au plafond. Reviens au sol avant la sortie.
     Le tram : il sonne avant de passer et il ne freine pas.
 
-GAGNER, AU CHOIX
-  1. Finir les 3 tours du circuit en passant les portes vertes.
-  2. Envoyer les 5 adversaires à la casse.
-  3. Vider le circuit de tous ses passants.
-Le chrono descend sans arrêt. Chaque passant fauché, chaque porte, chaque choc réussi et chaque cascade rend du temps et des crédits.
-Les crédits servent à réparer pendant la course. Tout ce que tu gagnes va aussi en banque pour les améliorations du menu.
+GAGNER
+Le dernier véhicule qui roule encore gagne. Il n'y a plus de tours à finir ni de chrono.
+Tes cinq adversaires te chassent, mais ils se battent aussi entre eux. À deux, c'est le DUEL FINAL.
+Les piétons ne sont que des bonus : chacun rapporte des crédits, et beaucoup plus quand tu les enchaînes.
+Les portes vertes, les cascades, les stands et les chocs réussis en rapportent aussi, avec un peu de nitro.
 Les paquets violets donnent un cadeau tiré au sort. Certains sont des pièges.
+
+LA CASSE
+La tôle se plie là où tu tapes et reste pliée. Le capot, les portes et les pare-chocs pendent, puis s'arrachent. Une épave peut finir coupée en deux.
+Chaque choc abîme ce qui se trouve derrière :
+  Moteur      il tousse, il fume, puis il prend feu. Un moteur en feu continue de s'user : répare vite.
+  Boîte       elle patine et la vitesse de pointe baisse.
+  Direction   le véhicule tire d'un côté.
+  Freins      ils freinent de moins en moins.
+  Châssis     le plus long à tuer, mais c'est lui qui se casse en deux.
+  Roues       le pneu éclate, puis la roue part. Avec deux roues en moins, tu te traînes. Avec trois, c'est fini.
+La silhouette à côté du compteur montre l'état de chaque organe, du vert au rouge. Celles du haut montrent les six véhicules : tape où c'est déjà rouge.
+
+RÉPARER
+Tiens la touche Réparer, même en roulant : les crédits filent et la tôle se redresse. Lâche-la quand tu veux.
+Si le moteur, la boîte ou le châssis lâche, tu es en panne : tu as 9 secondes pour payer le dépanneur avec la même touche.
+Son prix double à chaque panne. Pas assez de crédits : à la casse.
+
+ÉVOLUTIONS
+Une victoire donne une évolution. Trois adversaires détruits en donnent une aussi, même sur plusieurs courses et même si tu perds.
+Le jeu t'en propose trois, et le véhicule à l'écran porte celle que tu regardes : tu en gardes une. Chacune a trois niveaux et chaque véhicule a les siennes.
+  Avant        Bélier : tu tapes plus fort et tu encaisses mieux de face.   Scies circulaires : elles rongent au contact.
+  Flancs       Lames de roues : elles crèvent les pneus d'à côté et fauchent plus large.   Tôles de blindé.
+  Mécanique    Bloc de camion : puissance et pointe.   Réacteur : une nitro plus forte, rechargée plus vite.
+  Toit         Cage d'acier : châssis et roues plus solides.   Corne de brume : klaxonne, tout ce qui est autour s'envole.
+Dans le menu GARAGE, choisis ce que tu montes à chaque place avec gauche et droite. C'est là aussi que la banque paie blindage, moteur et pneus.
+Plus tu as d'évolutions, plus les adversaires en portent.
+
+SAUVEGARDE
+Tout s'enregistre tout seul : après chaque course, chaque achat, chaque évolution, et quand tu quittes.
+Le menu SAUVEGARDE garde trois parties séparées. Ta banque, tes améliorations et tes records d'avant la version 4 sont dans la PARTIE 1.
+Les parties servent aux deux versions du jeu, PC et VR. Elles sont dans %APPDATA%\Godot\app_userdata\Boucherie Foraine (partie_1.cfg, partie_2.cfg, partie_3.cfg).
+Le dossier du jeu n'en contient aucune : tu peux le remplacer sans rien perdre.
 
 COMMANDES PC (clavier AZERTY)        MANETTE
   Accélérer / freiner   Z / S ou flèches     RT / LT
   Tourner               Q / D ou flèches     stick gauche
   Frein à main          Espace               A
   Nitro                 Maj                  B ou RB
-  Réparer (payant)      Retour arrière ou E  Y
+  Réparer (tenir)       Retour arrière ou E  Y
   Remettre en piste     R                    Select
   Caméra                C                    X
   Regarder derrière     V                    clic stick droit
-  Klaxon                H                    LB
+  Klaxon, corne         H                    LB
   Pause                 Échap                Start
 
 COMMANDES VR (manettes Quest, Pico et HP)
@@ -45,10 +76,10 @@ COMMANDES VR (manettes Quest, Pico et HP)
   Tourner               attraper le volant avec le bouton de côté (grip), ou stick gauche
   Frein à main          X
   Nitro                 A
-  Réparer (payant)      B
+  Réparer (tenir)       B
   Remettre en piste     Y
   Recentrer la vue      clic stick droit
-  Klaxon                clic stick gauche
+  Klaxon, corne         clic stick gauche
   Pause                 bouton menu
 Manettes Valve Index : frein à main A gauche, remettre en piste B gauche, pause en appuyant fort sur le pavé tactile gauche.
 Manettes HTC Vive et Windows Mixed Reality : frein à main pavé gauche, nitro pavé droit, pause menu gauche, réparer menu droit.
@@ -58,7 +89,7 @@ Confort, dans Options : bords assombris quand ça tourne, et horizon stable (la 
 RÉGLAGES
 Menu Options : qualité des images (basse, moyenne, haute, et ultra pour les grosses cartes graphiques), dose de sang, volume, secousses, plein écran.
 La finesse de la 3D baisse toute seule quand la carte graphique ne suit pas. Si ça rame encore, baisse la qualité des images.
-Les réglages et la banque sont dans %APPDATA%\Godot\app_userdata\Boucherie Foraine\boucherie.cfg et servent aux deux versions.
+Les réglages sont dans %APPDATA%\Godot\app_userdata\Boucherie Foraine\boucherie.cfg et servent aux deux versions.
 
 CAPTURES ET RELEVÉ DE FLUIDITÉ
 F12 prend une capture d'écran (version PC), rangée dans le dossier captures à côté du jeu.

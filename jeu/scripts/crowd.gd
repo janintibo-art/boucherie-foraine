@@ -124,7 +124,7 @@ func _physics_process(dt: float) -> void:
 			var dz := pz[i] - P.z; if dx * dx + dz * dz > R2: continue
 			if not got: inv = car.global_transform.affine_inverse(); got = true
 			var l := inv * (Vector3(px[i], py[i] + 0.8, pz[i]) if colle[i] == null else Vector3(px[i], py[i], pz[i]) + (colle[i] as Basis).y * 0.8); var pad: float = q[2] * dt * 0.9
-			if absf(l.x) < q[3].x + 0.30 and l.z > -q[3].z - 0.55 - pad and l.z < q[3].z + 0.3 and l.y > -0.9 and l.y < car.info.cab[6] + 0.7:
+			if absf(l.x) < q[3].x + 0.30 + car.fauche and l.z > -q[3].z - 0.55 - pad and l.z < q[3].z + 0.3 and l.y > -0.9 and l.y < car.info.cab[6] + 0.7:
 				if q[2] > 2.6: kill(i, car, q[1], l)
 				elif colle[i] == null: # bouscule
 					var out := car.global_basis * Vector3(signf(l.x), 0, 0); px[i] += out.x * 0.12; pz[i] += out.z * 0.12; st[i] = FUITE; spd[i] = 4.5; ang[i] = atan2(-out.x, -out.z); fear[i] = 3.0
@@ -180,11 +180,11 @@ func pos_of(i) -> Vector3: return Vector3(px[i], py[i], pz[i])
 func shock(i: int) -> void:
 	if alive[i] and st[i] != CHOC: st[i] = CHOC; spd[i] = 0.0; tm[i] = randf_range(0.5, 0.9)
 
-func blast(p: Vector3, r: float, who: Car) -> int:
+func blast(p: Vector3, r: float, who: Car, how := "EXPLOSÉ") -> int:
 	var n := 0
 	for i in active:
 		if alive[i] == 0: continue
-		var d := Vector3(px[i], py[i] + 0.9, pz[i]) - p; if d.length() < r: n += 1; kill(i, who, d.normalized() * lerpf(17.0, 6.0, d.length() / r) + Vector3.UP * 6.0, Vector3.ZERO, "EXPLOSÉ", true)
+		var d := Vector3(px[i], py[i] + 0.9, pz[i]) - p; if d.length() < r: n += 1; kill(i, who, d.normalized() * lerpf(17.0, 6.0, d.length() / r) + Vector3.UP * 6.0, Vector3.ZERO, how, how == "EXPLOSÉ")
 	return n
 
 func kill(i: int, car: Car, v: Vector3, l: Vector3, how := "", charred := false) -> void:

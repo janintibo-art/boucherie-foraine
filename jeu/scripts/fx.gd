@@ -64,6 +64,7 @@ func _quad(w: float, h: float, tx: String, add: bool, e: float, frames := 1) -> 
 	if add: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(e, e, e)
 	elif tx == "drop": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.4; m.roughness = 0.15; m.emission_enabled = true; m.emission = Color(0.24, 0.0, 0.004); m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; m.distance_fade_min_distance = 0.9; m.distance_fade_max_distance = 2.8 # une goutte collee a la camera cacherait la route
 	else: m.roughness = 1.0; m.metallic_specular = 0.0; m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP; m.proximity_fade_enabled = not G.vr; m.proximity_fade_distance = 0.5; m.backlight_enabled = true; m.backlight = Color(0.4, 0.4, 0.4)
+	if tx != "drop": m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA; m.distance_fade_min_distance = 0.7; m.distance_fade_max_distance = 2.4 # une etincelle devant les yeux eblouirait tout l'ecran, surtout au casque
 	q.material = m; return q
 
 func _emitter(n: int, life: float, pm: ParticleProcessMaterial, mesh: Mesh, align: bool) -> GPUParticles3D:
@@ -153,6 +154,12 @@ func explosion(p: Vector3, r: float) -> void:
 	dust(p, 14, 2.4)
 	var gy := world.height(p.x, p.z, p.y)
 	if p.y - gy < 3.0: decal("scorch", Vector3(p.x, gy, p.z), world.normal(p.x, p.z, p.y), r * 0.85)
+
+## onde de choc de la corne de brume : un anneau d'air qui s'ouvre au ras du sol
+func onde(p: Vector3, r: float) -> void:
+	var m := MeshInstance3D.new(); var q := PlaneMesh.new(); q.size = Vector2(2, 2); var mt := ShaderMaterial.new(); mt.shader = G.shader("onde"); q.material = mt; m.mesh = q; m.layers = 2; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m); m.position = p - Vector3.UP * 0.45
+	var t := create_tween().set_parallel(); t.tween_method(func(x: float) -> void: m.scale = Vector3.ONE * lerpf(1.0, r, x); mt.set_shader_parameter("k", x), 0.0, 1.0, 0.55).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD); t.chain().tween_callback(m.queue_free)
+	flash(p + Vector3.UP, Color(1.0, 0.8, 0.45), 14.0, r * 1.2, 0.35); dust(p, 16, 3.0)
 
 func bolt(a: Vector3, b: Vector3) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 9; var pr := a; var side := (b - a).cross(Vector3.UP).normalized()

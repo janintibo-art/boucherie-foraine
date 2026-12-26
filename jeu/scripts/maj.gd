@@ -1,7 +1,7 @@
 extends Node
 ## Mises a jour legeres : charge les fichiers maj_*.pck poses a cote du .exe, dans l'ordre, avant tout le reste du jeu.
 ## Ce script est le premier de la liste autoload et ne cite aucun autre script : ils seraient charges avant la mise a jour.
-const INCLUSES := 3 ## mises a jour deja contenues dans cette version entiere : un vieux maj_2.pck oublie dans le dossier est ignore
+const INCLUSES := 4 ## mises a jour deja contenues dans cette version entiere : un vieux maj_2.pck oublie dans le dossier est ignore
 var faites := PackedStringArray()
 
 func _init() -> void:

@@ -27,13 +27,19 @@ Le choix se fait dans le menu, sur PC comme en VR.
 
 Il n'y a rien à installer. Il faut une carte graphique compatible Vulkan. Toutes les commandes sont dans [LISEZMOI.txt](LISEZMOI.txt).
 
-## Trois façons de gagner
+## Le dernier qui roule gagne
 
-- Finir les 3 tours du circuit.
-- Envoyer les 5 adversaires à la casse.
-- Vider le circuit de ses 320 passants.
+Six véhicules, une seule règle : rester le dernier en état de rouler. Pas de tours, pas de chrono. Les adversaires te chassent et se battent aussi entre eux. Les piétons ne sont que des bonus : ils rapportent les crédits qui paient les réparations.
 
-Le chrono descend sans arrêt. Chaque passant fauché, chaque choc et chaque cascade rend du temps et des crédits, qui servent à réparer en course et à améliorer les 6 voitures au menu.
+- **La casse** : la tôle se plie là où ça tape et reste pliée, les pièces pendent puis s'arrachent, les pneus éclatent, les roues partent, les épaves finissent parfois coupées en deux. Moteur, boîte, direction, freins, châssis et roues s'usent séparément et changent la conduite.
+- **Les réparations** : on tient la touche en roulant, les crédits filent. En panne, il reste 9 secondes pour payer le dépanneur, qui double son prix à chaque fois.
+- **Les évolutions** : une victoire ou trois adversaires détruits donnent une pièce à choisir parmi trois. Huit pièces à trois niveaux, visibles sur chacun des six véhicules et montées au garage.
+- **La sauvegarde** : trois parties séparées, enregistrées automatiquement et partagées entre les versions PC et VR.
+
+| | |
+|---|---|
+| ![Choc de plein fouet](captures/casse_1_choc.jpg) | ![Épave coupée en deux](captures/casse_2_coupee.jpg) |
+| ![Choix d'une évolution](captures/casse_3_evolution.jpg) | ![Le garage](captures/casse_4_garage.jpg) |
 
 ## La fête foraine en images
 
@@ -51,7 +57,8 @@ Le chrono descend sans arrêt. Chaque passant fauché, chaque choc et chaque cas
 | Tourner | Q, D ou flèches | stick gauche | volant attrapé avec le grip, ou stick gauche |
 | Frein à main | Espace | A | X |
 | Nitro | Maj | B ou RB | A |
-| Réparer (payant) | Retour arrière ou E | Y | B |
+| Réparer (tenir) | Retour arrière ou E | Y | B |
+| Klaxon, corne de brume | H | LB | clic stick gauche |
 | Remettre en piste | R | Select | Y |
 
 ## Contenu du dépôt

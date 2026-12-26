@@ -1,9 +1,9 @@
 class_name Car
 extends RigidBody3D
 ## Voiture : suspension a rayons, pneus, degats visibles, pieces arrachables, sons.
+const EVO := preload("res://scripts/evolutions.gd")
 const TRAVEL := 0.22
 const UPR := 0.35
-const DENTS := 24
 const PHARES := 0xFFFFB ## les phares n'eclairent pas la couche 4 : l'habitacle vu de l'interieur
 var kind := "faucheuse"
 var spec: Dictionary
@@ -44,9 +44,20 @@ var wheels: Array = []
 var parts := {}
 var mats := {}
 var glass_m: ShaderMaterial
-var dp := PackedVector4Array()
-var dd := PackedVector4Array()
-var dn := 0
+var casse: RefCounted ## tole, organes, pieces : voir casse.gd
+var coques: Array = [] ## formes solides et leurs points d'origine
+var evo := {} ## evolutions montees : { nom : niveau }, voir evolutions.gd
+var fragile := {} ## par organe : multiplie l'usure
+var dur_roue := 1.0
+var att_av := 1.0 ## degats infliges du nez
+var def_av := 1.0 ## degats subis de face, puis ailleurs
+var def_la := 1.0
+var nitro_k := 1.75
+var nitro_r := 1.0
+var fauche := 0.0 ## lames de roues : portee en plus sur les cotes, en metres
+var corne_t := 0.0 ## recharge de la corne de brume
+var scies: Array = []
+var moitie: RigidBody3D ## arriere d'une epave coupee en deux
 var cab_nodes: Array = []
 var steering: Node3D
 var driver: Node3D
@@ -90,20 +101,20 @@ const COL := {
 	"canvas_r": [Color(0.55, 0.02, 0.03), 0.0, 0.8], "canvas_w": [Color(0.75, 0.68, 0.55), 0.0, 0.8]}
 const GLOWS := {"headlight": [Color(1.0, 0.93, 0.78), 5.0], "taillight": [Color(1.0, 0.015, 0.01), 1.4], "neon": [Color(0.02, 0.85, 1.0), 4.0], "neon2": [Color(1.0, 0.03, 0.42), 4.0], "bulb": [Color(1.0, 0.56, 0.2), 3.0], "gauge": [Color(1.0, 0.6, 0.3), 0.5]}
 
-func setup(k: String, player: bool, w: World, f: Fx, g: Node) -> void:
-	kind = k; is_player = player; world = w; fx = f; game = g; spec = G.SPECS[k]; info = G.car_info[k]; pname = spec.nom
+func setup(k: String, player: bool, w: World, f: Fx, g: Node, ev := {}) -> void:
+	kind = k; evo = ev; is_player = player; world = w; fx = f; game = g; spec = G.SPECS[k]; info = G.car_info[k]; pname = spec.nom
 	armor = spec.armor; vmax = spec.vmax
 	if player: armor *= 1.0 + 0.16 * G.cfg.blindage; power = 1.0 + 0.06 * G.cfg.moteur; vmax *= 1.0 + 0.025 * G.cfg.moteur; grip_k = 1.0 + 0.04 * G.cfg.pneus
 	mass = spec.mass; collision_layer = 4; collision_mask = 1 | 2 | 4; can_sleep = false; contact_monitor = true; max_contacts_reported = 10; continuous_cd = true
 	center_of_mass_mode = RigidBody3D.CENTER_OF_MASS_MODE_CUSTOM; center_of_mass = Vector3(0, 0.42 if k != "barbapapa" else 0.75, 0.05); angular_damp = 0.35; linear_damp = 0.02
 	inertia = Vector3(mass * 1.75, mass * 1.85, mass * 0.62)
 	_mat_shape = PhysicsMaterial.new(); _mat_shape.friction = 0.25; _mat_shape.bounce = 0.55 if k == "tamponneuse" else 0.12; physics_material_override = _mat_shape
-	dp.resize(DENTS); dd.resize(DENTS); drops.resize(10)
-	_shapes(); _visuals(); _sounds()
+	drops.resize(10); casse = load("res://scripts/casse.gd").new(); casse.prepare(self)
+	_shapes(); _visuals(); _sounds(); EVO.monte(self)
 	_q.collision_mask = 1 | 4; _q.exclude = [get_rid()]; _q.hit_from_inside = false
 
 func _hull(pts: Array) -> void:
-	var c := CollisionShape3D.new(); var s := ConvexPolygonShape3D.new(); s.points = PackedVector3Array(pts); s.margin = 0.02; c.shape = s; add_child(c)
+	var c := CollisionShape3D.new(); var s := ConvexPolygonShape3D.new(); s.points = PackedVector3Array(pts); s.margin = 0.02; c.shape = s; add_child(c); coques.append([c, pts])
 
 func _shapes() -> void:
 	var y0: float = -info.y[1]; var y1: float = -info.y[0]; var hw: float = info.hw; var zb: float = info.zb + 0.06; var zs: float = info.zs; var P := []
@@ -114,8 +125,9 @@ func _shapes() -> void:
 	for s in [-1.0, 1.0]: P.append_array([Vector3(s * c[4] * 0.95, zs - 0.1, -c[0]), Vector3(s * c[4] * 0.95, zs - 0.1, -c[1]), Vector3(s * c[5], c[6], -c[2]), Vector3(s * c[5], c[6], -c[3])])
 	_hull(P); half = Vector3(hw, c[6] * 0.5, (y1 - y0) * 0.5)
 
-func _shader_mat(n: String) -> ShaderMaterial:
-	if mats.has(n): return mats[n]
+func _shader_mat(n: String, rigide := false) -> ShaderMaterial: ## rigide : piece que la tole pliee n'entraine pas (roues)
+	var cle := n + ("!" if rigide else "")
+	if mats.has(cle): return mats[cle]
 	var m := ShaderMaterial.new(); m.shader = G.shader("car"); m.set_shader_parameter("wear", G.tex("wear")); m.set_shader_parameter("noise", G.tex("noise"))
 	if n == "paint": m.set_shader_parameter("albedo", spec.c1); m.set_shader_parameter("metallic", spec.m); m.set_shader_parameter("roughness", 0.30); m.set_shader_parameter("coat", 1.0)
 	elif n == "paint2": m.set_shader_parameter("albedo", spec.c2); m.set_shader_parameter("metallic", 0.25); m.set_shader_parameter("roughness", 0.32); m.set_shader_parameter("coat", 0.8)
@@ -124,12 +136,12 @@ func _shader_mat(n: String) -> ShaderMaterial:
 		var c: Array = COL.get(n, [Color(0.4, 0.4, 0.4), 0.0, 0.5]); m.set_shader_parameter("albedo", c[0]); m.set_shader_parameter("metallic", c[1]); m.set_shader_parameter("roughness", c[2])
 	if n in ["leather", "gauge"]: m.set_shader_parameter("grime", 0.0)
 	var c4: Array = info.cab; m.set_shader_parameter("cab", Vector4(info.zs, c4[6], -c4[0], -c4[1])); m.set_shader_parameter("cab_w", c4[4]); m.set_shader_parameter("skin", 1.0 if n in ["paint", "paint2"] else 0.0)
-	mats[n] = m; return m
+	casse.pose(m, 0.0 if rigide else 1.0); mats[cle] = m; return m
 
 func _visuals() -> void:
 	var M := G.model("res://assets/cars/%s.glb" % kind, false)
 	body_vis = Node3D.new(); add_child(body_vis)
-	glass_m = ShaderMaterial.new(); glass_m.shader = G.shader("glass"); glass_m.set_shader_parameter("noise", G.tex("noise")); glass_m.set_shader_parameter("splat0", G.tex("blood1")); glass_m.set_shader_parameter("tint", 0.30 if not is_player else 0.16)
+	glass_m = ShaderMaterial.new(); glass_m.shader = G.shader("glass"); glass_m.set_shader_parameter("noise", G.tex("noise")); glass_m.set_shader_parameter("splat0", G.tex("blood1")); glass_m.set_shader_parameter("tint", 0.30 if not is_player else 0.16); casse.pose(glass_m)
 	for n in M:
 		if n.begins_with("wheel_"): continue
 		if M[n][0] == null:
@@ -141,9 +153,9 @@ func _visuals() -> void:
 		elif n == "gauges": gauges = mi
 		if n in ["steering", "gauges"]:
 			for i in mi.mesh.get_surface_count(): # pas de bosses : repere different
-				var q: ShaderMaterial = mi.get_surface_override_material(i).duplicate(); q.set_shader_parameter("dent_n", 0); mi.set_surface_override_material(i, q)
+				var q: ShaderMaterial = mi.get_surface_override_material(i).duplicate(); q.set_shader_parameter("souple", 0.0); mi.set_surface_override_material(i, q)
 		var ab: AABB = M[n][0].get_aabb()
-		parts[n] = {"node": mi, "c": ab.get_center(), "size": ab.size, "hp": {"bumper_front": 26.0, "bumper_rear": 20.0, "hood": 24.0, "trunk": 18.0, "door_left": 20.0, "door_right": 20.0, "engine": 70.0, "deco": 95.0}.get(n, 1e9), "on": true}
+		parts[n] = {"node": mi, "c": ab.get_center(), "size": ab.size, "hp": {"bumper_front": 26.0, "bumper_rear": 20.0, "hood": 24.0, "trunk": 18.0, "door_left": 20.0, "door_right": 20.0, "engine": 70.0, "deco": 95.0}.get(n, 1e9), "on": true, "x0": mi.transform, "cache": n.begins_with("deco") and ab.get_center().y > info.cab[6] - 0.15}
 		parts[n]["hp0"] = parts[n].hp
 	var W: Array = info.wheels
 	for i in 4:
@@ -151,7 +163,7 @@ func _visuals() -> void:
 		var piv := Node3D.new(); piv.position = Vector3(W[2] * (-1.0 if left else 1.0), r, -(W[0] if front else W[1])); add_child(piv); piv.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 		var mi := _mesh(M["wheel_front" if front else "wheel_rear"][0], "wheel"); piv.add_child(mi)
 		var fl := Node3D.new(); piv.add_child(fl); mi.reparent(fl, false); if left: fl.rotation.y = PI
-		wheels.append({"piv": piv, "mi": mi, "rest": piv.position, "r": r, "front": front, "left": left, "comp": 0.0, "on": true, "hp": 55.0, "spin": 0.0, "slip": 0.0, "blood": 0.0, "last": Vector3.ZERO, "hit": false, "n": Vector3.UP, "p": Vector3.ZERO, "surf": 0, "yv": r})
+		wheels.append({"piv": piv, "mi": mi, "rest": piv.position, "r": r, "front": front, "left": left, "rest0": piv.position, "comp": 0.0, "on": true, "us": 0.0, "creve": false, "cam": 0.0, "voile": 0.0, "spin": 0.0, "slip": 0.0, "blood": 0.0, "last": Vector3.ZERO, "hit": false, "n": Vector3.UP, "p": Vector3.ZERO, "surf": 0, "yv": r})
 	# phares
 	var fz: float = -info.y[1]; var hy: float = info.zs * 0.78
 	if is_player:
@@ -165,13 +177,12 @@ func _visuals() -> void:
 		var u := OmniLight3D.new(); u.light_cull_mask = 1; u.light_specular = 0.35; u.position = Vector3(0, 0.16, 0); u.light_color = Color(0.05, 0.8, 1.0); u.light_energy = 2.2; u.omni_range = 3.4; u.light_volumetric_fog_energy = 0.0; add_child(u); heads.append(u)
 	else:
 		var l := SpotLight3D.new(); l.position = Vector3(0, hy, fz - 0.3); l.rotation.x = -0.06; l.light_color = Color(1.0, 0.88, 0.7); l.light_energy = 3.6; l.spot_attenuation = 0.5; l.light_cull_mask = PHARES; l.spot_range = 36.0; l.spot_angle = 34.0; l.distance_fade_enabled = true; l.distance_fade_begin = 60.0; l.distance_fade_shadow = 35.0; l.shadow_enabled = G.cfg.qualite >= 3 and not G.vr; add_child(l); heads.append(l)
-	_push_dents()
 
 func _mesh(me: Mesh, part: String) -> MeshInstance3D:
 	var mi := MeshInstance3D.new(); mi.mesh = me; mi.layers = 2; mi.name = part
 	for i in me.get_surface_count():
 		var n := (me.surface_get_material(i) as Material).resource_name
-		mi.set_surface_override_material(i, glass_m if n == "glass" else _shader_mat(n))
+		mi.set_surface_override_material(i, glass_m if n == "glass" else _shader_mat(n, part == "wheel"))
 	return mi
 
 func _sounds() -> void:
@@ -191,20 +202,21 @@ func _physics_process(dt: float) -> void:
 	for k in ["free_nitro", "tank", "soap", "tesla", "ghost"]: if get(k) > 0.0: set(k, maxf(0.0, get(k) - dt))
 	if down or wrecked: gas = 0.0; brake = 0.35; nitro_on = false; steer_in *= 0.9
 	var mx := lerpf(0.62, 0.115, clampf(absf(speed) / 48.0, 0.0, 1.0) ** 0.62)
-	steer = move_toward(steer, steer_in * mx, dt * lerpf(3.4, 1.5, clampf(sp / 50.0, 0, 1)))
+	var sv: float = casse.volant(steer_in, sp); var fr: float = casse.freinage(); var nr: int = casse.roues()
+	steer = move_toward(steer, sv * mx, dt * lerpf(3.4, 1.5, clampf(sp / 50.0, 0, 1)))
 	var boost := 1.0
 	if nitro_on and (nitro > 0.0 or free_nitro > 0.0) and gas > 0.1:
-		boost = 1.75; if free_nitro <= 0.0: nitro = maxf(0.0, nitro - 24.0 * dt)
-	else: nitro = minf(100.0, nitro + 3.2 * dt)
+		boost = nitro_k; if free_nitro <= 0.0: nitro = maxf(0.0, nitro - 24.0 * dt)
+	else: nitro = minf(100.0, nitro + 3.2 * nitro_r * dt)
 	var m4 := mass * 0.25; var kS := m4 * 14.0 / 0.13; var cS := 2.0 * 0.42 * sqrt(kS * m4)
 	grounded = 0; var slipmax := 0.0; var fdir := 1.0
 	var g_in := gas; var b_in := brake
 	if locked: g_in = 0.0; b_in = 1.0
 	elif speed < 1.2 and brake > 0.1 and not (down or wrecked): g_in = brake; b_in = 0.0; fdir = -1.0 # marche arriere
 	elif speed < -1.2 and gas > 0.1: g_in = 0.0; b_in = gas
-	var vm := vmax * (1.22 if boost > 1.0 else 1.0) * (0.30 if fdir < 0 else 1.0)
+	var vm: float = vmax * (1.22 if boost > 1.0 else 1.0) * (0.30 if fdir < 0 else 1.0) * casse.pointe()
 	var acc: float = spec.acc * power * boost * maxf(0.0, 1.0 - pow(clampf(absf(speed) / vm, 0.0, 1.2), 2.2))
-	if health < 30.0: acc *= 0.62 + 0.38 * health / 30.0
+	acc *= casse.acceleration()
 	for w in wheels:
 		if not w.on: w.hit = false; continue
 		var o: Vector3 = X * (w.rest + Vector3(0, UPR, 0)); var L: float = UPR + w.r + TRAVEL
@@ -221,7 +233,7 @@ func _physics_process(dt: float) -> void:
 		var st: float = steer if w.front else 0.0
 		var f := (-B.z).rotated(up, st); f = (f - n * f.dot(n)).normalized(); var r := f.cross(n)
 		var pv := v + angular_velocity.cross(rel - B * center_of_mass); var vl := pv.dot(r); var vf := pv.dot(f)
-		var mu: float = spec.grip * grip_k * [1.0, 0.95, 0.80, 0.70][w.surf] * (0.42 if soap > 0.0 else 1.0)
+		var mu: float = spec.grip * grip_k * [1.0, 0.95, 0.80, 0.70][w.surf] * (0.42 if soap > 0.0 else 1.0) * (0.55 if w.creve else 1.0)
 		var mul := mu
 		if not w.front and hand: mul *= 0.40
 		elif absf(vl) > 5.0: mul *= 0.82
@@ -229,10 +241,11 @@ func _physics_process(dt: float) -> void:
 		var Nn := lerpf(N, m4 * 14.0, 0.35); var fy := clampf(-vl * m4 / dt * 0.42, -mul * Nn, mul * Nn)
 		var fx_ := 0.0
 		fx_ += fdir * g_in * acc * mass * (0.20 if w.front else 0.30)
-		if b_in > 0.0: fx_ += clampf(-vf * m4 / dt * 0.5, -1.0, 1.0) * minf(absf(vf) * m4 / dt * 0.5, b_in * mass * 5.4)
+		if b_in > 0.0: fx_ += clampf(-vf * m4 / dt * 0.5, -1.0, 1.0) * minf(absf(vf) * m4 / dt * 0.5, b_in * mass * 5.4 * fr)
 		if hand and not w.front: fx_ += clampf(-vf * m4 / dt * 0.4, -mass * 2.2, mass * 2.2)
 		if g_in < 0.05 and b_in < 0.05: fx_ -= vf * m4 * 0.32
 		if w.surf >= 2: fx_ -= vf * m4 * [0, 0, 0.10, 0.20][w.surf]
+		if w.creve: fx_ -= vf * m4 * 0.16
 		fx_ = clampf(fx_, -mu * 1.25 * Nn, mu * 1.25 * Nn)
 		var ap := rel + up * (center_of_mass.y * (0.36 if not G.vr else 0.62)) # plus bas = plus de roulis
 		apply_force(r * fy + f * fx_, ap)
@@ -244,7 +257,7 @@ func _physics_process(dt: float) -> void:
 		_marks(w, p, n, v)
 	# assistance de cap, appui, stabilite en l'air
 	var yaw := angular_velocity.dot(up)
-	if grounded >= 3:
+	if grounded >= clampi(nr, 2, 3):
 		air_time = 0.0; var want := speed * tan(steer) / maxf(2.2, info.wheels[0] - info.wheels[1])
 		want = clampf(want, -absf(spec.grip * 14.0 / maxf(sp, 3.0)) * 1.1, absf(spec.grip * 14.0 / maxf(sp, 3.0)) * 1.1)
 		if hand: want *= 1.45
@@ -258,7 +271,8 @@ func _physics_process(dt: float) -> void:
 	if game and world.perdue(self): game.reset_car(self, false)
 	world.wake_near(global_position, v, self, half.z + 1.6); _stands(v, sp)
 	_engine_sound(dt, sp, slipmax, g_in, boost); _effects(dt, sp, boost)
-	_hit_cd -= dt; vel_prev = v
+	_hit_cd -= dt; vel_prev = v; casse.vit(dt)
+	if not evo.is_empty(): EVO.agit(self, dt)
 
 func _marks(w: Dictionary, p: Vector3, n: Vector3, v: Vector3) -> void:
 	if w.slip > 0.28 or w.blood > 0.04:
@@ -314,12 +328,16 @@ func _effects(dt: float, sp: float, boost: float) -> void:
 	_smoke_t = 0.0; var X := global_transform; var v := linear_velocity
 	if boost > 1.0:
 		for s in [-1.0, 1.0]: fx.jet(X * Vector3(s * half.x * 0.62, info.zb + 0.12, half.z + 0.05), v * 0.86 + X.basis.z * 5.0, X.basis.z)
-	if (is_player or sp < 60.0) and (health < 38.0 or wrecked):
+	var um: float = casse.us.moteur
+	if (is_player or sp < 60.0) and (um > 36.0 or wrecked):
 		var p := X * Vector3(0, info.zs + 0.25, -info.y[1] * 0.62)
-		if health < 15.0 or (wrecked and burn > 0.0): fx.fire(p, v * 0.85 + Vector3.UP * 1.5, 2, 0.28)
-		if randf() < 0.75: fx.dark(p, v * 0.7 + Vector3.UP * 1.2)
+		if um >= 72.0 or (wrecked and burn > 0.0): fx.fire(p, v * 0.85 + Vector3.UP * 1.5, 2, 0.28)
+		if um < 56.0 and not wrecked: if randf() < 0.5: fx.smoke(p, v * 0.75 + Vector3.UP * 1.4) # de la vapeur d'abord, de la fumee noire ensuite
+		elif randf() < 0.75: fx.dark(p, v * 0.7 + Vector3.UP * 1.2)
 	if wrecked: burn -= 0.045
-	for w in wheels: if not w.on and sp > 5.0 and grounded >= 1: fx.sparks(X * (w.rest - Vector3(0, w.r, 0)), v * 0.4 + X.basis.z * 2.0, 3)
+	for w in wheels:
+		if not w.on: if sp > 5.0 and grounded >= 1 and not casse.coupee: fx.sparks(X * (w.rest - Vector3(0, w.r, 0)), v * 0.4 + X.basis.z * 2.0, 3)
+		elif w.creve and w.hit and sp > 7.0 and randf() < 0.55: fx.sparks(w.p, v * 0.35 + X.basis.z, 1)
 	for m in mats.values(): m.set_shader_parameter("blood", blood)
 	glass_m.set_shader_parameter("blood", blood * 0.55)
 	if is_player:
@@ -330,7 +348,10 @@ func _process(dt: float) -> void:
 	var tr := global_transform
 	for w in wheels:
 		if not w.on: continue
-		w.piv.position = Vector3(w.rest.x, w.yv, w.rest.z); w.piv.rotation = Vector3(0, steer if w.front else 0.0, 0); w.mi.rotation.x = -w.spin if not w.left else w.spin
+		var q := Basis(Vector3.UP, steer if w.front else 0.0) * Basis(Vector3.BACK, (w.cam + sin(w.spin) * w.voile) * (-1.0 if w.left else 1.0))
+		w.piv.transform = Transform3D(q if not w.creve else q * Basis.from_scale(Vector3(1.12, 0.84, 1.02)), Vector3(w.rest.x, w.yv - (0.13 * w.r if w.creve else 0.0), w.rest.z)); w.mi.rotation.x = -w.spin if not w.left else w.spin
+	casse.anime(dt); if casse.a_envoyer: casse.envoie()
+	if not scies.is_empty(): EVO.anime(self, dt)
 	if steering: steering.transform.basis = Basis(Vector3.RIGHT, PI / 2.0 - 0.38) * Basis(Vector3.UP, steer_vis * 1.55); steer_vis = lerpf(steer_vis, clampf(steer_in, -1, 1), 1.0 - exp(-dt * 12.0))
 var steer_vis := 0.0
 
@@ -346,47 +367,34 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 	if not _hit.is_empty() and _hit_cd <= 0.0: _hit_cd = 0.11; var h := _hit; _hit = {}; _on_hit.call_deferred(h)
 
 func _on_hit(h: Dictionary) -> void:
-	var dv: float = minf(h.dv, 32.0); var p: Vector3 = h.p; var P := global_transform * p; var o = h.o
-	var frontal := p.z < -half.z * 0.55; var dmg := pow(dv - 1.2, 1.18) * 1.15 / armor
-	if frontal: dmg *= 0.55
+	var dv: float = minf(h.dv, 32.0); var p: Vector3 = h.p; var P := global_transform * p; var o = h.o; var x := pow(dv - 1.2, 1.18) * 1.15 / armor
+	var frontal := p.z < -half.z * 0.55; x *= 0.62 * def_av if frontal else def_la
 	if o is Car:
 		o.last_by = self if absf(speed) >= absf(o.speed) * 0.6 else o.last_by; o.last_by_t = game.time if game else 0.0
-		if not frontal: dmg *= 1.35
-		if kind == "tamponneuse": dmg *= 0.7
-		if o.tank > 0.0: dmg *= 2.2
-	else: dmg *= 0.62
-	if tank > 0.0: dmg *= 0.05
+		if not frontal: x *= 1.35
+		if kind == "tamponneuse": x *= 0.7
+		if o.tank > 0.0: x *= 2.2
+		if (o.global_transform.affine_inverse() * P).z < -o.half.z * 0.5: x *= o.att_av
+	else: x *= 0.62
+	if tank > 0.0: x *= 0.05
+	if game: x *= game.usure_k(self, o if o is Car else null)
 	fx.sparks(P, linear_velocity * 0.3, int(clampf(dv * 4.0, 5, 46)))
 	G.play("crash%d" % (randi() % 3) if dv > 6.0 else "hit%d" % (randi() % 2), P, clampf(-10.0 + dv * 0.9, -10.0, 7.0), randf_range(0.85, 1.15), 0.05)
+	if dv > 9.0: G.play("tole", P, clampf(-8.0 + dv * 0.6, -6.0, 5.0), randf_range(0.8, 1.15), 0.08)
 	if is_player: game.shake(clampf(dv * 0.055, 0.05, 1.0)); Input.start_joy_vibration(0, 0.4, clampf(dv * 0.06, 0.1, 1.0), 0.22)
-	if tank <= 0.0: dent(p, h.d, dv)
-	hurt(dmg, o if o is Car else null)
+	if wrecked: casse.plier(p, h.d, clampf(dv * 0.02, 0.03, 0.3), 0.9); return
+	if tank > 0.0: hurt(x, o if o is Car else null); return
+	_fele(dv); casse.choc(p, h.d, dv, x); apres_choc(o if o is Car else null, x)
 
+func _fele(dv: float) -> void: crack = minf(1.0, crack + dv * 0.022); glass_m.set_shader_parameter("crack", clampf(crack - 0.12, 0, 1))
+
+## tole enfoncee sans toucher aux organes (souffle d'une explosion, coup de hachoir)
 func dent(p: Vector3, d: Vector3, dv: float) -> void:
-	if dv > 2.2:
-		var k := dn if dn < DENTS else randi() % DENTS; dn = mini(DENTS, dn + 1); var s := clampf(dv * 0.030, 0.05, 0.42)
-		var dir := (d + Vector3(randf_range(-0.3, 0.3), randf_range(-0.25, 0.25), randf_range(-0.3, 0.3))).normalized()
-		if dir.dot(-p) < 0.0: dir = (dir - p.normalized()).normalized()
-		dp[k] = Vector4(p.x, p.y, p.z, clampf(0.50 + dv * 0.045, 0.5, 1.25)); dd[k] = Vector4(dir.x * s, dir.y * s * 0.6, dir.z * s, 0); _push_dents()
-	for n in parts:
-		var q: Dictionary = parts[n]; if not q.on: continue
-		var a: Vector3 = (p - q.c).abs() - q.size * 0.5; var dist: float = a.max(Vector3.ZERO).length()
-		if dist < 0.55:
-			q.hp -= dv * randf_range(0.8, 1.5)
-			if q.hp <= 0.0: detach(n)
-			elif n.begins_with("glass") and dv > 8.5 and randf() < 0.6 and not (is_player and n == "glass_front" and dv < 15.0): shatter(n)
-	crack = minf(1.0, crack + dv * 0.022); glass_m.set_shader_parameter("crack", clampf(crack - 0.12, 0, 1))
-	for m in mats.values(): m.set_shader_parameter("damage", clampf(1.0 - health / 100.0, 0, 1))
-	for w in wheels:
-		if w.on and (p - w.rest).length() < 0.95:
-			w.hp -= dv
-			if w.hp <= 0.0 and wheels.filter(func(x): return x.on).size() > 3: lose_wheel(w)
+	if dv > 2.2: casse.plier(p, d.normalized(), clampf(dv * 0.031, 0.05, 0.50), clampf(0.52 + dv * 0.045, 0.55, 1.45))
+	casse.pieces(p, dv); _fele(dv)
 
 func shatter(n: String) -> void:
 	var q: Dictionary = parts[n]; q.on = false; q.node.visible = false; var P := global_transform * (q.c as Vector3); fx.glass(P, linear_velocity * 0.7, 60); G.play("glass", P, 0.0, randf_range(0.9, 1.2))
-
-func _push_dents() -> void:
-	for m in mats.values() + [glass_m]: m.set_shader_parameter("dent_n", dn); m.set_shader_parameter("dent_p", dp); m.set_shader_parameter("dent_d", dd)
 
 func detach(n: String, kick := 1.0) -> void:
 	var q: Dictionary = parts[n]; if not q.on: return
@@ -399,16 +407,23 @@ func detach(n: String, kick := 1.0) -> void:
 	G.play("hit1", b.global_position, 2.0, 0.8); var t := b.create_tween(); t.tween_interval(25.0); t.tween_callback(b.queue_free)
 
 func lose_wheel(w: Dictionary) -> void:
-	w.on = false; w.piv.visible = false; var b := RigidBody3D.new(); b.mass = 22.0; b.collision_layer = 8; b.collision_mask = 1; var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = w.r; s.height = 0.26; c.shape = s; c.rotation.z = PI / 2; b.add_child(c)
+	w.on = false; w.us = 100.0; w.piv.visible = false; var b := RigidBody3D.new(); b.mass = 22.0; b.collision_layer = 8; b.collision_mask = 1; var c := CollisionShape3D.new(); var s := CylinderShape3D.new(); s.radius = w.r; s.height = 0.26; c.shape = s; c.rotation.z = PI / 2; b.add_child(c)
 	var k: MeshInstance3D = w.mi.duplicate(); b.add_child(k); world.add_child(b); b.global_transform = global_transform * Transform3D(Basis(), w.rest); b.linear_velocity = linear_velocity * 1.05 + Vector3.UP * 3.0 + global_basis.x * (-2.0 if w.left else 2.0); b.angular_velocity = -global_basis.x * 25.0; b.reset_physics_interpolation()
 	var t := b.create_tween(); t.tween_interval(25.0); t.tween_callback(b.queue_free)
-	if is_player: game.msg("ROUE PERDUE !", Color(1, 0.4, 0.1))
+	if game and is_player: game.msg("ROUE ARRACHÉE", Color(1, 0.4, 0.1)); G.play("arrache", b.global_position, 0.0, 1.3)
+	elif game: game.on_organe(self, "ROUE ARRACHÉE", 250)
+func remet_roue(w: Dictionary) -> void: w.on = true; w.creve = false; w.piv.visible = true; w.yv = w.r; w.comp = 0.0; w.last = global_transform * w.rest
 
+## degats sans point d'impact (souffle, decharge, acide)
 func hurt(d: float, by: Car = null) -> void:
 	if wrecked or down or d <= 0.0: return
+	casse.partout(d); apres_choc(by, d)
+
+func apres_choc(by: Car = null, d := 0.0) -> void:
+	if wrecked or down: return
 	if by == null and game and game.time - last_by_t < 2.5: by = last_by
-	health -= d
-	if game: game.on_car_hurt(self, d, by)
+	health = casse.etat(); for m in mats.values(): m.set_shader_parameter("damage", clampf(1.0 - health / 100.0, 0, 1))
+	if game and d > 0.0: game.on_car_hurt(self, d, by)
 	if health <= 0.0:
 		health = 0.0
 		if is_player: down = true; game.player_down()
@@ -416,13 +431,17 @@ func hurt(d: float, by: Car = null) -> void:
 
 func wreck(by: Car = null) -> void:
 	if wrecked: return
-	wrecked = true; burn = 22.0; world.explosion(global_position + Vector3.UP * 0.7, 7.0, 0.7, by if by else self, self)
-	apply_impulse(Vector3(randf_range(-1.5, 1.5), 6.5, randf_range(-1.5, 1.5)) * mass, global_basis * Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.8, 0.8)))
-	for n in ["hood", "trunk", "door_left", "door_right", "bumper_front", "bumper_rear"]: if parts.has(n) and randf() < 0.75: detach(n, 1.8)
+	wrecked = true; health = 0.0; burn = 22.0; var deux: bool = casse.dernier == "chassis" and (casse.dv_mort > 8.0 or randf() < 0.55)
+	world.explosion(global_position + Vector3.UP * 0.7, 7.0 if not deux else 4.5, 0.7 if not deux else 0.4, by if by else self, self)
+	if not deux: apply_impulse(Vector3(randf_range(-1.5, 1.5), 6.5, randf_range(-1.5, 1.5)) * mass, global_basis * Vector3(randf_range(-0.6, 0.6), 0, randf_range(-0.8, 0.8)))
+	for n in ["hood", "trunk", "door_left", "door_right", "bumper_front", "bumper_rear"]: if parts.has(n) and randf() < 0.75: casse.pend.erase(n); detach(n, 1.8)
 	for n in parts: if String(n).begins_with("glass") and parts[n].on: shatter(n)
 	for i in 7: dent(Vector3(randf_range(-0.9, 0.9), randf_range(0.5, 1.2), randf_range(-1.8, 1.8)), Vector3(randf_range(-1, 1), -0.6, randf_range(-1, 1)), randf_range(6, 13))
+	if driver and driver.visible: # le pilote sort par le pare-brise
+		if parts.driver.on: detach("driver", 1.9); if G.cfg.gore > 0: fx.blood(global_transform * (parts.driver.c as Vector3), linear_velocity * 0.6 + Vector3.UP * 4.0, 0.8)
+		driver.visible = false
+	if deux: casse.couper()
 	var t := create_tween(); t.tween_method(_char, 0.0, 1.0, 1.4)
-	if driver: driver.visible = false
 	for l in heads: l.visible = false
 	for a in _eng: a.stop()
 	if game: game.on_wreck(self, by)
@@ -430,14 +449,18 @@ func wreck(by: Car = null) -> void:
 func _char(x: float) -> void:
 	for m in mats.values(): m.set_shader_parameter("burnt", x)
 
+## remise a neuf d'un coup (cadeau) ; la reparation payante, elle, avance tant qu'on la demande : voir Game.repare
 func repair() -> void:
-	health = 100.0; down = false; crack = 0.0; glass_m.set_shader_parameter("crack", 0.0)
-	var d0 := dd.duplicate(); var t := create_tween(); t.tween_method(_undent.bind(d0), 0.0, 1.0, 0.7); t.tween_callback(func(): dn = 0; _push_dents())
-	for n in parts: parts[n].on = true; parts[n].hp = parts[n].hp0; parts[n].node.visible = not (n == "driver" and hide_driver)
-	for w in wheels: w.on = true; w.hp = 55.0; w.piv.visible = true
-	set_inside(hide_driver)
-	for m in mats.values(): m.set_shader_parameter("damage", 0.0)
+	down = false; casse.neuf(); health = casse.etat(); _apres_soin()
 	fx.sparks(global_position + Vector3.UP, Vector3.UP * 2.0, 50); G.play("repare", global_position, 3.0)
+func soigne(x: float) -> void: casse.soigne(x); health = casse.etat(); _apres_soin(); if health > 12.0: down = false
+## le depanneur remet le vehicule en marche, sans plus : le reste de la casse est toujours la
+func releve() -> void:
+	casse.releve(); down = false; health = casse.etat(); _apres_soin(); flip_t = 0.0; ghost = maxf(ghost, 1.2)
+	fx.sparks(global_position + Vector3.UP, Vector3.UP * 2.0, 50); fx.smoke(global_position + Vector3.UP * 0.6, Vector3.UP * 2.0)
+func _apres_soin() -> void:
+	crack = minf(crack, (100.0 - health) * 0.01); glass_m.set_shader_parameter("crack", clampf(crack - 0.12, 0, 1))
+	for m in mats.values(): m.set_shader_parameter("damage", clampf(1.0 - health / 100.0, 0, 1))
 var hide_driver := false
 var dash: OmniLight3D
 ## vue interieure : le toit est scie derriere le pare-brise, on voit la fete tout autour
@@ -453,11 +476,7 @@ func set_inside(on: bool) -> void:
 		if m.layers == lay: continue
 		var vu := m.visible; m.visible = false; m.layers = lay; m.visible = vu
 	glass_m.set_shader_parameter("cut", cut)
-	for n in ["deco", "deco_top"]: if parts.has(n) and parts[n].on and parts[n].c.y > c[6] - 0.15: parts[n].node.visible = not on
-func _undent(x: float, d0: PackedVector4Array) -> void:
-	for i in DENTS: dd[i] = d0[i] * (1.0 - x)
-	_push_dents()
-
+	for q in parts.values(): if q.cache and q.on: q.node.visible = not on # tout ce qui depasse du toit
 ## eclaboussure sur la carrosserie et le pare-brise
 func bloody(k: float) -> void:
 	if G.cfg.gore == 0: return

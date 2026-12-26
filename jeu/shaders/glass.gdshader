@@ -3,9 +3,11 @@ render_mode blend_mix, depth_draw_never, cull_disabled, specular_schlick_ggx;
 uniform float blood = 0.0;
 uniform float crack = 0.0;
 uniform float tint = 0.30;
-uniform int dent_n = 0;
-uniform vec4 dent_p[24];
-uniform vec4 dent_d[24];
+uniform sampler3D champ : filter_linear, repeat_disable;
+uniform vec3 champ_o = vec3(0.0);
+uniform vec3 champ_k = vec3(1.0);
+uniform float souple = 1.0;
+instance uniform vec2 coupe = vec2(0.0, 0.0);
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D splat0 : filter_linear_mipmap;
 uniform vec4 drops[10];
@@ -15,15 +17,11 @@ varying vec3 lnor;
 void vertex() {
 	lpos = VERTEX;
 	lnor = NORMAL;
-	vec3 off = vec3(0.0);
-	for (int i = 0; i < dent_n; i++) {
-		vec3 q = VERTEX - dent_p[i].xyz;
-		float d = dot(q, q) / (dent_p[i].w * dent_p[i].w);
-		if (d < 1.0) { off += dent_d[i].xyz * (1.0 - d) * (1.0 - d); }
-	}
-	VERTEX += off * min(1.0, 0.55 / max(length(off), 0.001));
+	vec3 n = vec3(13.0, 9.0, 27.0);
+	VERTEX += textureLod(champ, clamp((VERTEX - champ_o) * champ_k, 0.0, 1.0) * (n - 1.0) / n + 0.5 / n, 0.0).xyz * souple;
 }
 void fragment() {
+	if (coupe.y != 0.0 && (lpos.z - coupe.x) * coupe.y < 0.0) { discard; }
 	if (cut.z > 0.5 && lpos.z > cut.x) { discard; }
 	bool sidew = abs(lnor.x) > max(abs(lnor.z), abs(lnor.y)); // vitre laterale
 	vec2 gp = sidew ? lpos.zy : lpos.xy;

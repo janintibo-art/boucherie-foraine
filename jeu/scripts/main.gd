@@ -1,5 +1,6 @@
 extends Node3D
 ## Enchainement : chargement, menu avec voiture exposee, course, pause, retour.
+const EVO := preload("res://scripts/evolutions.gd")
 static var auto := false
 var world: World
 var fx: Fx
@@ -50,8 +51,10 @@ func _progress(k: float, t: String) -> void: menu.load_k = k; menu.load_t = t; a
 func _showcase() -> void:
 	var X := world.expo()
 	if show_car: show_car.queue_free()
-	game.cars = []; show_car = Car.new(); show_car.setup(G.CARS[G.cfg.voiture], true, world, fx, null); world.add_child(show_car); show_car.teleport(X); show_car.ghost = 0.0; show_car.locked = true; game.cars = [show_car]; rig.use_car(show_car)
-	if G.cfg.circuit == 1: for q in [[Vector3(-2.6, 2.4, -3.0), Color(1.0, 0.86, 0.74), 4.0], [Vector3(-3.0, 1.6, 2.6), Color(0.45, 0.80, 1.0), 3.0]]: var l := OmniLight3D.new(); l.position = q[0]; l.light_color = q[1]; l.light_energy = q[2]; l.omni_range = 8.0; l.light_specular = 0.6; show_car.add_child(l)
+	game.cars = []; show_car = Car.new(); show_car.setup(menu.vehicule(), true, world, fx, null, menu.montage()); world.add_child(show_car); show_car.teleport(X); show_car.ghost = 0.0; show_car.locked = true; game.cars = [show_car]; rig.use_car(show_car)
+	if show_car.mats.has("headlight"): show_car.mats.headlight.set_shader_parameter("emission_energy", 1.7) # sinon l'eclat des phares cache le pare-chocs
+	var ec := 1.0 if G.cfg.circuit == 1 else 0.62 # eclairage d'exposition : les pieces du garage doivent se voir
+	for q in [[Vector3(-2.6, 2.4, -3.0), Color(1.0, 0.86, 0.74), 4.0 * ec], [Vector3(-3.0, 1.6, 2.6), Color(0.45, 0.80, 1.0), 3.0 * ec]]: var l := OmniLight3D.new(); l.position = q[0]; l.light_color = q[1]; l.light_energy = q[2]; l.omni_range = 8.0; l.light_specular = 0.6; show_car.add_child(l)
 
 ## mesures.txt : une ligne toutes les 10 s de course (images par seconde, temps de calcul), pour regler le jeu sur la vraie machine
 var _mes := PackedFloat32Array()
@@ -78,6 +81,7 @@ func _capture() -> void:
 
 ## resolution adaptative : si la carte graphique ne suit pas, la 3D est calculee un peu plus petite ; elle remonte des que possible
 func _process(dt: float) -> void:
+	if ready_ and menu.visible: rig.vise = menu.visee()
 	var top_us := Time.get_ticks_usec(); var reel := (top_us - _avant_us) / 1000000.0 if _avant_us else dt; _avant_us = top_us; _res_t += reel; if ready_: _mesure(reel * 1000.0)
 	if _res_t < 1.0 or not ready_ or not (G.demo.is_empty() or G.demo.has("essai")): return
 	_res_t = 0.0; var vp := get_viewport(); var ms := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); var top: float = World.ECHELLE[G.cfg.qualite] if not rig.xr_ok else 1.0; var k := vp.scaling_3d_scale
@@ -89,12 +93,12 @@ func _process(dt: float) -> void:
 func _choose(a: String) -> void:
 	match a:
 		"jouer": _play()
-		"voiture": _showcase()
+		"voiture", "apercu": _showcase()
 		"circuit": get_tree().reload_current_scene()
 		"reprendre": _pause(false)
 		"replacer": _pause(false); if game.running: _reset()
 		"recentrer": rig.recentre = 0.01
-		"menu": get_tree().paused = false; get_tree().reload_current_scene()
+		"menu": _abandon(); get_tree().paused = false; get_tree().reload_current_scene()
 		"quitter": G.save(); get_tree().quit()
 		"qualite": world.apply_quality()
 
@@ -105,26 +109,33 @@ func _play() -> void:
 	if rig.xr_ok: rig.tab_q.visible = true; rig.msg_q.visible = true
 	Input.mouse_mode = Input.MOUSE_MODE_HIDDEN if not rig.xr_ok else Input.MOUSE_MODE_VISIBLE
 
+## course quittee avant la fin : la banque garde ce qui a ete gagne
+func _abandon() -> void:
+	if game and game.player and not game.over and game.earned > 0: G.cfg.banque += game.earned; G.cfg.pietons += game.kills; game.earned = 0
+	G.save()
+
 func _pause(on: bool) -> void:
 	get_tree().paused = on; menu.visible = on; if rig.menu_q: rig.menu_q.visible = on
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if on else Input.MOUSE_MODE_HIDDEN
 	if on: menu.open("pause")
 
-func _notification(w: int) -> void: # fenetre quittee : on met en pause
+func _notification(w: int) -> void: # fenetre quittee : on met en pause ; fenetre fermee : on enregistre
+	if w == NOTIFICATION_WM_CLOSE_REQUEST and ready_: _abandon()
 	if w == NOTIFICATION_APPLICATION_FOCUS_OUT and ready_ and G.demo.is_empty() and not rig.xr_ok and game.player and not game.over and not menu.visible: _pause(true)
 
-func _again() -> void: auto = true; get_tree().reload_current_scene()
+func _again() -> void: auto = G.cfg.choix.is_empty(); get_tree().reload_current_scene() # une evolution a choisir : on passe par le garage
 
 func _input(e: InputEvent) -> void:
 	if not ready_ or e.is_echo(): return
 	if e is InputEventKey and e.pressed and e.physical_keycode == KEY_F12 and not rig.xr_ok: _capture(); return
 	if menu.visible:
+		var vp := get_viewport() # le menu peut recharger la scene : la demander avant
 		if e.is_action_pressed("m_haut"): menu.nav(-1, 0)
 		elif e.is_action_pressed("m_bas"): menu.nav(1, 0)
 		elif e.is_action_pressed("m_gauche"): menu.nav(0, -1)
 		elif e.is_action_pressed("m_droite"): menu.nav(0, 1)
-		elif e.is_action_pressed("m_ok"): menu.ok(); get_viewport().set_input_as_handled()
-		elif e.is_action_pressed("m_retour") or e.is_action_pressed("pause"): menu.back(); get_viewport().set_input_as_handled()
+		elif e.is_action_pressed("m_ok"): menu.ok(); vp.set_input_as_handled()
+		elif e.is_action_pressed("m_retour") or e.is_action_pressed("pause"): menu.back(); vp.set_input_as_handled()
 		return
 	if not game.player: return
 	if game.over:
@@ -134,10 +145,10 @@ func _input(e: InputEvent) -> void:
 		return
 	if e.is_action_pressed("pause"): _pause(true)
 	elif e.is_action_pressed("camera") and not rig.xr_ok: rig.cycle()
-	elif e.is_action_pressed("reparer"): game.ask_repair()
 	elif e.is_action_pressed("replacer") and game.running: _reset()
-	elif e.is_action_pressed("klaxon"): G.play("klaxon", game.player.global_position, 4.0, 1.0, 0.3)
+	elif e.is_action_pressed("klaxon"): _klaxon()
 
+func _klaxon() -> void: if not game.running or not EVO.corne(game.player): G.play("klaxon", game.player.global_position, 4.0, 1.0, 0.3)
 func _reset() -> void: game.credits = maxi(0, game.credits - 100); game.reset_car(game.player, false)
 
 func _physics_process(dt: float) -> void:
@@ -146,6 +157,7 @@ func _physics_process(dt: float) -> void:
 	if get_tree().paused or not game.player or not game.running: return
 	var p := game.player
 	if auto_drive: return
+	if Input.is_action_pressed("reparer") or rig.xr_ok and rig.btn("right_hand", "by_button"): game.repare(dt)
 	p.gas = Input.get_action_strength("gaz"); p.brake = Input.get_action_strength("frein"); var s := Input.get_action_strength("gauche") - Input.get_action_strength("droite")
 	p.steer_in = signf(s) * pow(absf(s), 1.5); p.hand = Input.is_action_pressed("frein_main"); p.nitro_on = Input.is_action_pressed("nitro"); rig.back = Input.is_action_pressed("arriere")
 	if rig.xr_ok: rig.vr_drive(p)
@@ -166,6 +178,5 @@ func _vr_buttons(dt: float) -> void:
 		elif m: get_tree().reload_current_scene()
 		return
 	if m: _pause(true)
-	elif b: game.ask_repair()
 	elif y and game.running: _reset()
-	elif kl: G.play("klaxon", game.player.global_position, 4.0, 1.0, 0.3)
+	elif kl: _klaxon()

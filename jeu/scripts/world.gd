@@ -74,7 +74,9 @@ func perdue(c: Car) -> bool: return c.global_position.y < -14.0
 func eclate(p: Prop) -> void: explosion(p.global_position + Vector3.UP * 0.4, 9.0 if p.kind == "baril" else 7.5, 1.0, p.by)
 func props() -> Dictionary: return PROPS
 ## ou remettre en piste une voiture perdue pres du point i
-func place(i: int) -> int: return i
+func place(i: int) -> int: ## ou remettre une voiture en piste : jamais au fond de la fosse
+	while track[i].y < -0.6: i = (i + 1) % track.size()
+	return i
 
 ## y : hauteur de celui qui demande, utile la ou un pont passe au-dessus d'une rue
 func height(x: float, z: float, _y := 0.0) -> float:

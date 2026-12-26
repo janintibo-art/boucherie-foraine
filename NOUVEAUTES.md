@@ -1,14 +1,23 @@
-Troisième version de Boucherie Foraine, pour Windows.
+Quatrième version de Boucherie Foraine, pour Windows.
 
-**Nouveau dans cette version : un deuxième circuit, NÉO-BOUCHERIE**
-- Une ville cyberpunk sous la pluie, à choisir dans le menu à la ligne CIRCUIT, sur PC et en VR. La fête foraine est toujours là.
-- Un robot boucher géant abat son couperet en travers de la route. Passe vite, ou freine.
-- Une autoroute suspendue se termine en tube : la gravité te colle aux parois, et tu peux rouler la tête en bas.
-- Un canal d'acide à sauter, un tram qui ne freine pour personne, des plaques turbo, un anneau laser.
-- Cinq nouveaux passants : punk, geisha, cadre à visière, policier, et des androïdes qui se vident de leur fluide.
-- Une musique, douze bruits et des menus au néon rien que pour la ville.
-- Du sang moins noir et des éclaboussures plus vraies, sur les deux circuits.
-- Un record séparé pour chaque circuit.
+**La règle change : le dernier véhicule qui roule encore gagne**
+- Plus de tours à finir, plus de chrono. Les piétons ne sont que des bonus : ils rapportent des crédits.
+- Les adversaires te chassent, mais ils se battent aussi entre eux. À deux, c'est le duel final.
+
+**Une vraie casse**
+- La tôle se plie là où tu tapes et reste pliée. Le capot, les portes et les pare-chocs pendent, puis s'arrachent.
+- Moteur, boîte, direction, freins, châssis et chaque roue s'abîment séparément, et ça se sent en conduisant. Un moteur en feu continue de s'user.
+- Une épave peut finir coupée en deux.
+- L'état de chaque véhicule se voit en haut de l'écran, organe par organe.
+- Réparer se fait en tenant la touche, même en roulant. En panne, tu as 9 secondes pour payer le dépanneur, et son prix double à chaque fois.
+
+**Des évolutions à gagner et à choisir**
+- Une victoire ou trois adversaires détruits donnent une évolution. Tu en gardes une sur trois.
+- Huit pièces visibles sur les six véhicules, à trois niveaux : bélier, scies circulaires, lames de roues, tôles de blindé, bloc de camion, réacteur, cage d'acier, corne de brume.
+- Le nouveau garage sert à monter celles que tu veux.
+
+**Une sauvegarde**
+- Trois parties séparées, enregistrées toutes seules. Ta banque et tes améliorations d'avant sont dans la partie 1.
 
 **Installer** : télécharge le zip ci-dessous, décompresse-le, puis lance `BoucherieForaine.exe` (écran) ou `BoucherieForaineVR.exe` (casque, avec SteamVR, Quest Link ou Virtual Desktop déjà ouvert). Garde les fichiers `.pck` à côté des `.exe`. Les commandes sont dans `LISEZMOI.txt`.
 

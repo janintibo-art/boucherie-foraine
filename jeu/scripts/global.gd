@@ -1,7 +1,11 @@
 extends Node
 ## Reglages, commandes, sons, matieres et ressources partagees.
-const VERSION := "v3" ## affichee au menu et reprise par GitHub pour nommer la version publiee
-const SAVE := "user://boucherie.cfg"
+const VERSION := "v4" ## affichee au menu et reprise par GitHub pour nommer la version publiee
+const SAVE := "user://boucherie.cfg" ## reglages, communs a toutes les parties
+const PARTIE := "user://partie_%d.cfg" ## une partie : credits, garage, evolutions, records
+const PARTIES := 3
+## ce qui appartient a la partie (valeurs d'une partie neuve) ; tout le reste de cfg est un reglage
+const PERSO := {"voiture": 0, "circuit": 0, "difficulte": 1, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "meilleur": 0, "meilleur1": 0, "evo": {}, "choix": [], "pieces": 0, "victoires": 0, "courses": 0, "casses": 0, "pietons": 0, "temps": 0.0, "date": ""}
 const CARS := ["faucheuse", "corbillard", "glacier", "tamponneuse", "barbapapa", "bolide"]
 const SPECS := {
 	"faucheuse": {"nom": "LA FAUCHEUSE", "txt": "Lame de chasse-victimes, V8 compressé, aucune pitié.", "mass": 1500.0, "acc": 14.5, "vmax": 66.0, "grip": 1.70, "armor": 1.0, "c1": Color(0.52, 0.015, 0.02), "c2": Color(0.02, 0.02, 0.022), "m": 0.55},
@@ -15,7 +19,7 @@ const UPS := [["blindage", "BLINDAGE", "Encaisse mieux les chocs"], ["moteur", "
 var vr := false
 var sans_casque := false
 var demo := {}
-var cfg := {"voiture": 0, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "qualite": 2, "musique": 7, "effets": 9, "gore": 2, "difficulte": 1, "secousses": 1, "plein_ecran": 1, "vignette": 1, "horizon": 1, "meilleur": 0, "meilleur1": 0, "circuit": 0}
+var cfg := {"partie": 1, "evo": {}, "choix": [], "pieces": 0, "victoires": 0, "courses": 0, "casses": 0, "pietons": 0, "temps": 0.0, "date": "", "voiture": 0, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "qualite": 2, "musique": 7, "effets": 9, "gore": 2, "difficulte": 1, "secousses": 1, "plein_ecran": 1, "vignette": 1, "horizon": 1, "meilleur": 0, "meilleur1": 0, "circuit": 0}
 ## les circuits au choix : noms, phrases, couleurs du menu et de l'affichage de course
 const CIRCUITS := [
 	{"nom": "FÊTE FORAINE", "titre": ["BOUCHERIE", "FORAINE"], "txt": "La nuit, la brume, la grande roue, et des clowns sous les roues.", "charge": ["On ouvre les grilles", "On réveille les clowns", "Entrez, entrez"], "clair": Color(1.0, 0.90, 0.72), "vif": Color(0.86, 0.05, 0.04), "etiq": Color(0.95, 0.58, 0.43), "or": Color(1.0, 0.80, 0.30), "fond": Color(0.025, 0.006, 0.018), "barre": Color(0.62, 0.02, 0.03)},
@@ -47,9 +51,7 @@ func _init() -> void:
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	if vr: cfg.qualite = 1
-	var c := ConfigFile.new()
-	if demo.is_empty() and c.load(SAVE) == OK:
-		for k in cfg: cfg[k] = c.get_value("jeu", _ck(k), cfg[k])
+	if demo.is_empty(): _charge()
 	cfg.circuit = clampi(int(demo.get("circuit", cfg.circuit)), 0, CIRCUITS.size() - 1)
 	f_title = load("res://assets/fonts/Creepster-Regular.ttf")
 	f_sign = load("res://assets/fonts/Rye-Regular.ttf")
@@ -85,11 +87,50 @@ func dossier() -> String:
 
 ## la qualite d'image est retenue a part pour la VR ; credits, voitures et ameliorations sont communs
 func _ck(k: String) -> String: return "qualite_vr" if vr and k == "qualite" else k
-func save() -> void:
-	if not demo.is_empty(): return
-	var c := ConfigFile.new(); c.load(SAVE) # garde les reglages de l'autre version (PC ou VR)
-	for k in cfg: c.set_value("jeu", _ck(k), cfg[k])
-	c.save(SAVE)
+func save() -> bool:
+	if not demo.is_empty(): return true
+	var c := _lit(SAVE); if c == null: c = ConfigFile.new() # garde les reglages de l'autre version (PC ou VR)
+	for k in cfg:
+		if not PERSO.has(k): c.set_value("jeu", _ck(k), cfg[k])
+		elif c.has_section_key("jeu", k): c.erase_section_key("jeu", k) # avant la v4, la partie etait rangee ici
+	var p := ConfigFile.new(); cfg.date = Time.get_datetime_string_from_system(false, true)
+	for k in PERSO: p.set_value("partie", k, cfg[k])
+	return _range(PARTIE % cfg.partie, p) and _range(SAVE, c)
+
+## lit un fichier de sauvegarde, ou sa copie de secours s'il manque ou s'il est abime
+func _lit(chemin: String) -> ConfigFile:
+	for q in [chemin, chemin + ".bak"]:
+		var c := ConfigFile.new(); if FileAccess.file_exists(q) and c.load(q) == OK and c.get_sections().size() > 0: return c
+	return null
+## ecrit a cote puis remplace : une coupure de courant ne peut pas abimer la sauvegarde
+func _range(chemin: String, c: ConfigFile) -> bool:
+	if c.save(chemin + ".tmp") != OK: return false
+	if FileAccess.file_exists(chemin): DirAccess.copy_absolute(chemin, chemin + ".bak")
+	return DirAccess.rename_absolute(chemin + ".tmp", chemin) == OK
+
+func _charge() -> void:
+	var c := _lit(SAVE)
+	if c: for k in cfg: cfg[k] = c.get_value("jeu", _ck(k), cfg[k])
+	cfg.partie = clampi(int(cfg.partie), 1, PARTIES); var p := _lit(PARTIE % cfg.partie)
+	if p: _ouvre(p)
+	elif cfg.partie > 1: _neuve() # la partie 1 reprend l'ancienne sauvegarde unique, lue juste au-dessus
+func _neuve() -> void: for k in PERSO: cfg[k] = PERSO[k].duplicate(true) if PERSO[k] is Dictionary or PERSO[k] is Array else PERSO[k]
+func _ouvre(p: ConfigFile) -> void:
+	_neuve(); for k in PERSO: var v = p.get_value("partie", k, cfg[k]); if typeof(v) == typeof(cfg[k]) or v is float and cfg[k] is int: cfg[k] = v
+	cfg.voiture = clampi(int(cfg.voiture), 0, CARS.size() - 1); cfg.circuit = clampi(int(cfg.circuit), 0, CIRCUITS.size() - 1); cfg.difficulte = clampi(int(cfg.difficulte), 0, 2)
+## resume d'une partie pour le menu, vide si elle n'a jamais servi
+func resume(n: int) -> Dictionary:
+	if n == cfg.partie: return cfg if cfg.courses > 0 or cfg.banque > 0 or cfg.date != "" else {}
+	var p := _lit(PARTIE % n); if p == null: return {}
+	var o := {}; for k in PERSO: o[k] = p.get_value("partie", k, PERSO[k])
+	return o
+func change_partie(n: int) -> void:
+	save(); cfg.partie = n; var p := _lit(PARTIE % n)
+	if p: _ouvre(p)
+	else: _neuve()
+func efface_partie(n: int) -> void:
+	for q in ["", ".bak", ".tmp"]: if FileAccess.file_exists(PARTIE % n + q): DirAccess.remove_absolute(PARTIE % n + q)
+	if n == cfg.partie: _neuve()
 
 func _buses() -> void:
 	for n in ["Musique", "Effets"]:

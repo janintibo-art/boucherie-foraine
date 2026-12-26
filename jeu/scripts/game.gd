@@ -1,10 +1,11 @@
 class_name Game
 extends Node3D
-## Regles : chrono, tours, credits, combos, cadeaux, victoire et defaite.
-const LAPS := 3
+## Regles : le dernier vehicule qui roule gagne. Les pietons, les portes et les cascades ne sont que des bonus : ils donnent des credits, et les credits paient les reparations.
+const EVO := preload("res://scripts/evolutions.gd")
+const PRIMES := [8000, 4000, 2500, 1500, 800, 400] ## selon la place
 const GIFTS := [
 	["NITRO À VOLONTÉ", 12, true], ["RÉPARATION EXPRESS", 10, true], ["CHAR D'ASSAUT", 8, true], ["FOULE EN TRANSE", 8, true], ["GROSSES TÊTES", 7, true], ["GÉNÉRATRICE FOLLE", 10, true],
-	["BOMBE À CLOWNS", 9, true], ["+30 SECONDES", 12, true], ["PACTOLE : 2000 CRÉDITS", 9, true], ["PNEUS SAVONNÉS", 6, false], ["RESSORT DANS LE CHÂSSIS", 6, true], ["MINI-PIÉTONS", 6, true]]
+	["BOMBE À CLOWNS", 9, true], ["MÉCANO DE POCHE", 12, true], ["PACTOLE : 2000 CRÉDITS", 9, true], ["PNEUS SAVONNÉS", 6, false], ["RESSORT DANS LE CHÂSSIS", 6, true], ["MINI-PIÉTONS", 6, true], ["SABOTAGE CHEZ LE VOISIN", 8, true]]
 const COMBO := {2: "DOUBLÉ", 3: "TRIPLÉ", 5: "CARNAGE", 8: "BOUCHERIE", 12: "HÉCATOMBE", 17: "APOCALYPSE FORAINE"}
 var world: World
 var fx: Fx
@@ -14,7 +15,7 @@ var player: Car
 var rig: Node
 var hud: Node
 var time := 0.0
-var clock := 90.0
+var duree := 0.0 ## temps de course
 var count := 4.2
 var credits := 0
 var earned := 0
@@ -33,22 +34,27 @@ var start_pos := Vector3.ZERO
 var gates: Array = []
 var _dmg_acc := 0.0
 var _dmg_t := 0.0
-var _rep_cd := 0.0
-var _down_t := 0.0
+var sursis := 0.0 ## vehicule en panne : secondes pour payer le depanneur
+var pannes := 0 ## le depanneur double son prix a chaque fois
+var facture := 0.0 ## reparation en cours
+var _rep_t := 0.0
+var _rep_son := 0.0
+var _reste := 0.0
+var duel := false
+var place := 6
 var _tesla := 0.0
 var _ring_side := 0.0
 var _slow := 0.0
 var _last_sec := 99
-var rank := 6
 var _anthem: AudioStreamPlayer
 var _air := 0.0
 var _spin := 0.0
 
 func start(kind: String) -> void:
-	time = 0.0; clock = [110.0, 85.0, 60.0][G.cfg.difficulte]; var n := world.track.size(); var names := G.CARS.filter(func(x): return x != kind); names.shuffle()
+	time = 0.0; duree = 0.0; credits = [3000, 1500, 500][G.cfg.difficulte]; var n := world.track.size(); var names := G.CARS.filter(func(x): return x != kind); names.shuffle()
 	start_pos = world.track[n - 12]
 	for i in 6:
-		var pl := i == 5; var c := Car.new(); c.setup(kind if pl else names[i], pl, world, fx, self); var ti: int = n - 5 - i * 3 / 2 * 2; add_child(c)
+		var pl := i == 5; var c := Car.new(); c.setup(kind if pl else names[i], pl, world, fx, self, EVO.portees(kind) if pl else EVO.rival(G.cfg.difficulte)); var ti: int = n - 5 - i * 3 / 2 * 2; add_child(c)
 		var s: float = (3.1 if i % 2 == 0 else -3.1); var P: Vector3 = world.track[ti] + world.tdir[ti].cross(Vector3.UP) * s; P.y = world.height(P.x, P.z) + 0.12
 		c.teleport(Transform3D(Basis.looking_at(world.tdir[ti]), P)); c.ti = ti; cars.append(c); c.ghost = 0.0; c.locked = true
 		if pl: player = c
@@ -74,25 +80,24 @@ func _gates() -> void:
 
 func msg(t: String, c := Color.WHITE, big := false) -> void: msgs.append({"t": t, "c": c, "a": 0.0, "big": big}); if msgs.size() > 5: msgs.pop_front()
 func award(t: String, cr: int, s := 0.0, c := Color(1.0, 0.85, 0.3)) -> void:
-	credits += cr; earned += cr; clock += s
-	msg(t + ("  +%d" % cr if cr > 0 else "") + ("  +%d s" % int(s) if s >= 1.0 else ""), c)
+	credits += cr; earned += cr; if player: player.nitro = minf(100.0, player.nitro + s * 2.0) # s : un peu de nitro en prime
+	msg(t + ("  +%d" % cr if cr > 0 else ""), c)
 func shake(k: float) -> void: if rig: rig.shake(k)
 
 func on_kill(car: Car, p: Vector3, sp: float, how: String, l: Vector3) -> void:
-	if over: return
-	if car != player:
-		if crowd.killed >= crowd.total: _vide()
-		return
+	if over or player == null or car != player: return
 	kills += 1; combo = combo + 1 if combo_t > 0.0 else 1; combo_t = 2.4; best_combo = maxi(best_combo, combo)
 	var t: String = how; var v := 50; var pl := player
 	if how != "": v = 75
 	elif pl.grounded == 0 and pl.air_time > 0.2: t = "VOL PLANÉ"; v = 200
 	elif pl.speed < -3.0: t = "EN MARCHE ARRIÈRE"; v = 120
 	elif pl.hand and absf(pl.linear_velocity.dot(pl.global_basis.x)) > 4.0: t = "DÉRAPAGE SANGLANT"; v = 140
+	elif absf(l.x) > pl.half.x + 0.32 and pl.fauche > 0.0: t = "DÉCOUPÉ AU PASSAGE"; v = 130
 	elif absf(l.x) > pl.half.x * 0.92 and l.z > -pl.half.z * 0.5: t = "COUP DE PORTIÈRE"; v = 100
+	elif pl.evo.has("scies"): t = ["EN RONDELLES", "SCIÉ EN DEUX", "HACHÉ MENU"][randi() % 3]; v = int(60 * (1.0 + EVO.LISTE.scies[3][pl.evo.scies - 1][0] * 0.01))
 	elif sp > 40.0: t = "À PLEINE BALLE"; v = 110
 	else: t = world.eclats[randi() % world.eclats.size()]
-	v = int(v * minf(1.0 + (combo - 1) * 0.5, 6.0)); credits += v; earned += v; var s: float = [2.6, 1.7, 1.0][G.cfg.difficulte] * (1.0 if combo < 4 else 0.45); clock += s
+	v = int(v * minf(1.0 + (combo - 1) * 0.5, 6.0)); credits += v; earned += v; pl.nitro = minf(100.0, pl.nitro + 3.0)
 	var der: Dictionary = pops[-1] if pops.size() > 0 else {} # meme mort en rafale : une seule ligne, "x3"
 	if der.get("n", "") == t and der.a < 0.5: der.c += 1; der.v += v; der.a = 0.0; der.k = combo; der.t = "%s x%d +%d" % [t, der.c, der.v]; der.p = der.p.lerp(p + Vector3.UP * 2.0, 0.35)
 	else: pops.append({"p": p + Vector3.UP * 2.0, "t": "%s +%d" % [t, v], "a": 0.0, "k": combo, "n": t, "c": 1, "v": v})
@@ -102,25 +107,60 @@ func on_kill(car: Car, p: Vector3, sp: float, how: String, l: Vector3) -> void:
 	if hud: hud.add_splat(p + Vector3.UP)
 	shake(clampf(0.10 + sp * 0.006, 0.1, 0.35)); Input.start_joy_vibration(0, 0.6, 0.35, 0.12)
 	if rig and G.vr: rig.haptic(0.5, 0.08)
-	if crowd.killed >= crowd.total: _vide()
+	if crowd.killed == crowd.total: award("PLUS PERSONNE À ÉCRASER", 5000, 0.0, Color(1.0, 0.5, 0.1))
 
-func _vide() -> void: finish(true, "PLUS PERSONNE À ÉCRASER", world.mot("Le parc est vide. Techniquement, c'est un nettoyage."))
-
+# ------------------------------------------------------------------ casse
+func vivants() -> int:
+	var n := 0; for c in cars: n += int(not c.wrecked)
+	return n
+## combien un choc use : le temps passe, la ferraille fatigue, et la course finit toujours par finir
+func usure_k(v: Car, o: Car) -> float:
+	var k := (1.0 + maxf(0.0, duree - 200.0) / 170.0) * (1.4 if duel else 1.0); var d: int = G.cfg.difficulte
+	if v == player: return k * ([0.42, 0.64, 0.95][d] if o else [0.32, 0.46, 0.68][d])
+	if o == player: return k * [1.45, 1.20, 1.0][d]
+	return k * (lerpf(0.55, 1.5, clampf(duree / 200.0, 0.0, 1.0)) if o else 0.30)
+func _nom(c: Car) -> String: return Hud.COURT.get(c.kind, c.pname) ## le nom court affiche sous les silhouettes
+func on_organe(c: Car, t: String, cr: int) -> void: ## piece ou organe d'un adversaire detruit
+	if over or c.last_by != player or time - c.last_by_t > 2.5: return
+	credits += cr; earned += cr
+	if t != "": msg("%s : %s  +%d" % [t, _nom(c), cr], Color(1.0, 0.75, 0.35))
 func on_car_hurt(c: Car, d: float, by: Car) -> void:
 	if by == player and c != player: _dmg_acc += d; _dmg_t = 0.45
 func on_wreck(c: Car, by: Car) -> void:
 	if over: return
-	if by == player or by == null and c.last_by == player: wrecks += 1; award("ÉPAVE : " + c.pname, 1500, 25.0, Color(1.0, 0.45, 0.1)); msg("À LA CASSE !", Color(1.0, 0.12, 0.08), true)
-	else: msg(c.pname + " EST EN MIETTES", Color(0.8, 0.8, 0.8))
-	if cars.filter(func(x): return x != player and not x.wrecked).is_empty(): finish(true, "SEUL AU VOLANT", "Tous les adversaires sont des compressions de César.")
+	var n := vivants()
+	if c == player: place = n + 1; finish(false, "À LA CASSE", ["", "", "Deuxième. Presque le roi de la ferraille.", "Sur le podium, en pièces détachées.", "Au moins, tu n'es pas parti le premier.", "Le ferrailleur te remercie.", "Premier arrivé à la casse. Bravo."][place]); return
+	if by == player or by == null and c.last_by == player: wrecks += 1; award("ÉPAVE : " + _nom(c), 2000, 20.0, Color(1.0, 0.45, 0.1)); msg("COUPÉE EN DEUX !" if c.casse.coupee else "À LA CASSE !", Color(1.0, 0.12, 0.08), true)
+	else: msg("%s DÉTRUIT PAR %s" % [_nom(c), _nom(by)] if by and by != c else "%s NE ROULE PLUS" % _nom(c), Color(0.85, 0.85, 0.85))
+	if n == 1: place = 1; finish(true, "DERNIER SURVIVANT", "Plus rien ne roule, à part toi.")
+	elif n == 2 and not duel: duel = true; msg("DUEL FINAL", Color(1.0, 0.75, 0.15), true); G.play("sirene_duel", null, -2.0)
+	else: msg("ENCORE %d EN PISTE" % n, Color(1.0, 0.85, 0.4))
 
-func player_down() -> void: _down_t = 2.2; msg("MOTEUR MORT", Color(1, 0.2, 0.1), true); world.fx.explosion(player.global_position + Vector3.UP, 5.0); G.play("explosion", player.global_position, 4.0); shake(1.0)
+## le vehicule du joueur ne roule plus : quelques secondes pour payer le depanneur, sinon c'est la casse
+func prix_panne() -> int: return [1500, 3000, 5000][G.cfg.difficulte] << mini(pannes, 10)
+func player_down() -> void:
+	sursis = 9.0; msg("EN PANNE", Color(1, 0.2, 0.1), true); fx.explosion(player.global_position + Vector3.UP, 4.0); G.play("explosion", player.global_position, 2.0); shake(1.0)
 
-func repair_cost() -> int:
-	var k := (100.0 - player.health) * 16.0
-	for n in player.parts: if not player.parts[n].on: k += 120.0
-	for w in player.wheels: if not w.on: k += 350.0
-	return int(k)
+func repair_cost() -> int: return int(player.casse.cout())
+
+## reparation a la Carmageddon : tant que la touche est tenue, les credits filent et la tole se redresse
+func repare(dt: float) -> void:
+	if over or not running or player.wrecked: return
+	if player.down: _depanne(); return
+	var a: float = player.casse.cout()
+	if a < 12.0 or credits <= 0:
+		if _rep_t <= -0.7: msg("RIEN À RÉPARER" if a < 12.0 else "PLUS UN CRÉDIT : ÉCRASE DU MONDE", Color(0.7, 0.9, 0.7) if a < 12.0 else Color(1, 0.4, 0.3)); G.play("malus", null, -10.0)
+		_rep_t = 0.0; return
+	_rep_t = 0.12; player.soigne(34.0 * dt); _reste += maxf(0.0, a - player.casse.cout()); var k := mini(credits, int(_reste)); _reste -= k; credits -= k; facture += k; _rep_son -= dt
+	if _rep_son <= 0.0: _rep_son = 0.24; G.play("visse", player.global_position, 1.0, randf_range(0.85, 1.2)); fx.sparks(player.global_transform * Vector3(randf_range(-1, 1) * player.half.x, randf_range(0.3, 1.1), randf_range(-1, 1) * player.half.z), player.linear_velocity, 5)
+
+func _depanne() -> void:
+	var a := prix_panne()
+	if credits < a:
+		if _rep_t <= 0.0: msg("IL TE MANQUE %d CRÉDITS" % (a - credits), Color(1, 0.4, 0.3)); G.play("malus", null, -6.0)
+		_rep_t = 0.12; return
+	credits -= a; pannes += 1; sursis = 0.0; player.releve(); msg("ÇA ROULE ENCORE  -%d" % a, Color(0.5, 1.0, 0.5), true)
+	msg("PROCHAINE PANNE : %d CRÉDITS" % prix_panne(), Color(1.0, 0.75, 0.35)); G.play("repare", player.global_position, 3.0)
 
 func reset_car(c: Car, flip: bool) -> void:
 	var i := world.track_index(c.global_position, c.ti); if not flip: i = world.place(i)
@@ -157,18 +197,26 @@ func give(i: int, c: Car) -> void:
 		4: crowd.bighead = 22.0
 		5: c.tesla = 13.0
 		6: world.explosion(c.global_position + Vector3.UP, 19.0, 1.3, c, c)
-		7: clock += 30.0
+		7: soin = 14.0
 		8: credits += 2000; earned += 2000
 		9: c.soap = 9.0
 		10: c.linear_velocity += Vector3.UP * 11.5
 		11: crowd.mini_ = 22.0
+		12:
+			var o: Car = null; for x: Car in cars: if x != c and not x.wrecked and (o == null or x.global_position.distance_squared_to(c.global_position) < o.global_position.distance_squared_to(c.global_position)): o = x
+			if o: var L := o.wheels.filter(func(w): return w.on); o.last_by = c; o.last_by_t = time; if L.size() > 0: o.casse.use_roue(L[randi() % L.size()], 400.0); o.apres_choc(c, 5.0)
 
 func finish(win: bool, title: String, sub: String) -> void:
 	if over: return
-	over = true; running = false; var bonus := 5000 if win else 0; earned += bonus
-	var kr := G.record_cle(); var rec: bool = earned > G.cfg[kr]; G.cfg[kr] = maxi(earned, G.cfg[kr]); G.cfg.banque += earned; G.save()
-	result = {"win": win, "title": title, "sub": sub, "bonus": bonus, "rec": rec, "t": 0.0}; G.play("checkpoint" if win else "malus"); G.play("laugh0", null, 0.0, 0.9)
-	player.locked = true
+	over = true; running = false; var bonus: int = PRIMES[place - 1]; earned += bonus; var cf: Dictionary = G.cfg
+	var kr := G.record_cle(); var rec: bool = earned > cf[kr]; cf[kr] = maxi(earned, cf[kr]); cf.banque += earned
+	cf.courses += 1; cf.victoires += int(win); cf.casses += wrecks; cf.pietons += kills; cf.temps += duree
+	# une evolution par victoire, une autre tous les trois adversaires detruits
+	var n0: int = cf.choix.size(); cf.pieces += wrecks; if win: EVO.offre(player.kind)
+	while cf.pieces >= EVO.EPAVES: cf.pieces -= EVO.EPAVES; EVO.offre(player.kind)
+	G.save(); result = {"win": win, "title": title, "sub": sub, "bonus": bonus, "rec": rec, "t": 0.0, "evo": cf.choix.size() - n0}; G.play("checkpoint" if win else "malus"); G.play("laugh0", null, 0.0, 0.9)
+	player.locked = true; if win and not G.vr and cf.secousses: _slow = 0.9
+var soin := 0.0 ## cadeau : un mecano repare en roulant
 
 func _physics_process(dt: float) -> void:
 	if not player: return
@@ -180,9 +228,11 @@ func _physics_process(dt: float) -> void:
 	time += dt
 	if over: result.t += dt
 	if running:
-		var pc := clock; clock -= dt
-		if clock < 10.0 and int(clock) != int(pc) and clock > 0.0: G.play("bip", null, 0.0, 1.3)
-		if clock <= 0.0: clock = 0.0; finish(false, "TEMPS ÉCOULÉ", "La foule applaudit. Enfin, ce qu'il en reste.")
+		duree += dt; if soin > 0.0: soin -= dt; player.soigne(5.0 * dt)
+		if player.down: # en panne : payer ou perdre
+			var av := sursis; sursis -= dt; if int(sursis) != int(av) and sursis > 0.0: G.play("bip", null, 0.0, 1.3)
+			if sursis > 3.5 and credits < prix_panne(): sursis = 3.5
+			if sursis <= 0.0: player.wreck(player.last_by if time - player.last_by_t < 15.0 else null)
 		for c in cars: if c != player: Ai.drive(c, dt, self)
 	elif over:
 		for c in cars: if c != player: Ai.drive(c, dt, self)
@@ -190,22 +240,11 @@ func _physics_process(dt: float) -> void:
 	if combo_t <= 0.0: combo = 0
 	_dmg_t -= dt
 	if _dmg_acc > 0.0 and _dmg_t <= 0.0:
-		if _dmg_acc > 3.0: award("TÔLE FROISSÉE" if _dmg_acc < 18.0 else "GROS CARTON", int(_dmg_acc * 14.0), minf(5.0, _dmg_acc * 0.12))
+		if _dmg_acc > 3.0: award("TÔLE FROISSÉE" if _dmg_acc < 18.0 else "GROS CARTON", int(_dmg_acc * 20.0), minf(5.0, _dmg_acc * 0.12))
 		_dmg_acc = 0.0
 	if player.tank <= 0.0 and player.mass > player.spec.mass * 1.5: player.mass = player.spec.mass; player.inertia = Vector3(player.mass * 1.75, player.mass * 1.85, player.mass * 0.62)
-	if player.down:
-		_down_t -= dt
-		if _down_t <= 0.0 and not over:
-			if credits >= 2500: credits -= 2500; msg("DÉPANNAGE  -2500", Color(1, 0.7, 0.3))
-			else: clock -= 20.0; msg("DÉPANNAGE À CRÉDIT  -20 s", Color(1, 0.4, 0.3))
-			player.repair()
-	_rep_cd -= dt; _laps(); _gift_logic(dt); _ring(); _tesla_logic(dt); _stunts(dt)
-
-func ask_repair() -> void:
-	if _rep_cd > 0.0 or player.down or over: return
-	var k := repair_cost(); if k < 15: return
-	if credits >= k: credits -= k; _rep_cd = 1.5; player.repair(); msg("RÉPARÉ  -%d" % k, Color(0.6, 1.0, 0.6))
-	else: _rep_cd = 0.6; msg("PAS ASSEZ DE CRÉDITS (%d)" % k, Color(1, 0.4, 0.3)); G.play("malus", null, -8.0)
+	_rep_t -= dt; if _rep_t <= 0.0 and facture > 0.0: msg("RÉPARATION  -%d" % int(facture), Color(0.6, 1.0, 0.6)); facture = 0.0
+	_laps(); _gift_logic(dt); _ring(); _tesla_logic(dt); _stunts(dt)
 
 func _laps() -> void:
 	var n := world.track.size(); var cps: Array = world.L.checkpoints
@@ -218,12 +257,9 @@ func _laps() -> void:
 			c.cp = (c.cp + 1) % cps.size()
 			if c == player:
 				G.play("checkpoint", null, -3.0)
-				if c.lap > LAPS: finish(true, "COURSE TERMINÉE", "Vous avez franchi la ligne. Quelqu'un avait oublié que c'était une course."); return
-				if c.cp == 1: msg("TOUR %d SUR %d" % [c.lap, LAPS], Color(0.4, 0.95, 1.0), true); clock += 10.0 if c.lap > 1 else 0.0
-				else: award("PASSAGE", 200, [20.0, 13.0, 9.0][G.cfg.difficulte], Color(0.4, 0.95, 1.0))
+				if c.cp != 1: award("PORTE", 150, 8.0, Color(0.4, 0.95, 1.0))
+				elif c.lap > 1: award("TOUR BOUCLÉ", 1000, 20.0, Color(0.4, 0.95, 1.0)); c.soigne(8.0)
 		var t: int = c.ti; c.progress = c.lap * n + t - (n if c.cp == 1 and t > n * 0.7 else 0)
-	rank = 1
-	for c in cars: if c != player and not c.wrecked and c.progress > player.progress: rank += 1
 	for k in gates.size():
 		var on: bool = k == player.cp and not over; gates[k][0].set_shader_parameter("energy", 5.0 if on else 0.5); gates[k][1].visible = on; gates[k][2].light_energy = 3.0 if on else 0.0
 
@@ -253,7 +289,7 @@ func _gift_logic(dt: float) -> void:
 				if c == player:
 					var tot := 0; for x in GIFTS: tot += x[1]
 					var r := randi() % tot; for k in GIFTS.size(): r -= GIFTS[k][1]; if r < 0: give(k, c); break
-				elif c.health < 70.0: c.health = minf(100.0, c.health + 35.0)
+				elif c.health < 70.0: c.soigne(22.0 if not duel else 6.0)
 				break
 
 func _ring() -> void:

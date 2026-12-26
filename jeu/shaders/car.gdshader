@@ -10,9 +10,11 @@ uniform float blood = 0.0;
 uniform float burnt = 0.0;
 uniform float damage = 0.0;
 uniform float grime = 0.25;
-uniform int dent_n = 0;
-uniform vec4 dent_p[24];
-uniform vec4 dent_d[24];
+uniform sampler3D champ : filter_linear, repeat_disable; // deplacement de la tole (x, y, z) et froissement (w), voir casse.gd
+uniform vec3 champ_o = vec3(0.0);
+uniform vec3 champ_k = vec3(1.0);
+uniform float souple = 1.0; // 0 : piece rigide (roue, volant)
+instance uniform vec2 coupe = vec2(0.0, 0.0); // epave coupee en deux : z de la cassure, cote garde (1 arriere, -1 avant)
 uniform vec4 cab = vec4(1.0, 1.4, -0.5, 1.4); // bas des vitres, toit, avant et arriere de la cabine
 uniform float cab_w = 0.85;
 uniform float skin = 0.0;
@@ -25,30 +27,27 @@ varying float crumple;
 void vertex() {
 	lpos = VERTEX;
 	lnor = NORMAL;
-	vec3 off = vec3(0.0);
-	float cr = 0.0;
-	for (int i = 0; i < dent_n; i++) {
-		vec3 q = VERTEX - dent_p[i].xyz;
-		float d = dot(q, q) / (dent_p[i].w * dent_p[i].w);
-		if (d < 1.0) {
-			float f = (1.0 - d) * (1.0 - d);
-			float w = 0.72 + 0.28 * sin(VERTEX.x * 23.0 + VERTEX.y * 31.0 + float(i) * 2.0) + 0.22 * sin(VERTEX.z * 37.0 - VERTEX.y * 19.0 + float(i));
-			off += dent_d[i].xyz * f * w;
-			cr += f * length(dent_d[i].xyz);
-		}
-	}
-	float l = length(off);
-	if (l > 0.55) { off *= 0.55 / l; }
-	VERTEX += off;
-	crumple = clamp(cr * 3.2, 0.0, 1.0);
+	vec3 n = vec3(13.0, 9.0, 27.0);
+	vec4 f = textureLod(champ, clamp((VERTEX - champ_o) * champ_k, 0.0, 1.0) * (n - 1.0) / n + 0.5 / n, 0.0) * souple;
+	crumple = clamp(f.w, 0.0, 1.0);
+	// plis fins : fonction du point seul, pour que les faces voisines restent soudees
+	vec3 q = VERTEX;
+	vec3 pl = vec3(sin(q.y * 27.0 + q.z * 19.0) * sin(q.z * 31.0 - q.x * 11.0), sin(q.x * 21.0 + q.z * 25.0 + 1.3) * sin(q.z * 17.0 - q.x * 29.0), sin(q.x * 25.0 - q.y * 23.0 + 2.1) * sin(q.y * 15.0 + q.x * 13.0));
+	VERTEX += f.xyz + pl * 0.040 * crumple;
 }
 void fragment() {
+	float cass = 0.0;
+	if (coupe.y != 0.0) {
+		float bord = (lpos.z - coupe.x + 0.07 * sin(lpos.x * 17.0) + 0.05 * sin(lpos.y * 29.0 + lpos.x * 7.0)) * coupe.y;
+		if (bord < 0.0) { discard; }
+		cass = smoothstep(0.16, 0.0, bord);
+	}
 	if (cut.z > 0.5 && lpos.z > cut.x && lpos.z < cab.w + 0.25 && lpos.y > cut.y && abs(lpos.x) < cab_w + 0.12) { discard; }
 	vec3 an = abs(lnor);
 	vec2 uv = an.y > max(an.x, an.z) ? lpos.xz : (an.x > an.z ? lpos.zy : lpos.xy);
 	vec3 w = texture(wear, uv * 0.55).rgb;
 	vec4 n = texture(noise, uv * 0.7);
-	float scr = clamp(crumple * 1.3 + damage * 0.35, 0.0, 1.0);
+	float scr = clamp(crumple * 1.3 + damage * 0.35 + cass, 0.0, 1.0);
 	float bare = smoothstep(1.02 - scr * 0.62, 1.12 - scr * 0.62, w.r + w.g * 0.38);
 	vec3 col = albedo.rgb;
 	float met = metallic;
@@ -85,5 +84,7 @@ void fragment() {
 	SPECULAR = 0.5;
 	CLEARCOAT = coat * (1.0 - inside) * (1.0 - bare) * (1.0 - burnt) * (1.0 - dirt);
 	CLEARCOAT_ROUGHNESS = 0.06;
-	EMISSION = emission.rgb * emission_energy * (1.0 - burnt) * (1.0 - b * 0.7);
+	// une lampe enfoncee clignote, puis s'eteint
+	float vie = crumple > 0.60 ? 0.0 : (crumple > 0.30 ? step(0.1, sin(TIME * 37.0 + lpos.x * 3.0) + sin(TIME * 23.0)) : 1.0);
+	EMISSION = emission.rgb * emission_energy * (1.0 - burnt) * (1.0 - b * 0.7) * vie;
 }
