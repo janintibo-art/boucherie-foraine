@@ -9,7 +9,7 @@ Sang et violence de dessin animé à toutes les courses : jeu réservé aux adul
 ## Jouer
 
 1. Télécharge le zip de la dernière version dans [Releases](../../releases/latest) et décompresse-le.
-2. Lance `BoucherieForaine.exe` (écran) ou `BoucherieForaineVR.exe` (casque, avec SteamVR, Quest Link ou Virtual Desktop déjà ouvert).
+2. Lance `BoucherieForaine.exe` (écran) ou `BoucherieForaineVR.exe` (casque, avec SteamVR, Quest Link ou Virtual Desktop déjà ouvert). Garde les fichiers `.pck` à côté des `.exe`.
 
 Il n'y a rien à installer. Il faut une carte graphique compatible Vulkan. Toutes les commandes sont dans [LISEZMOI.txt](LISEZMOI.txt).
 

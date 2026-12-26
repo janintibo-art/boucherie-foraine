@@ -4,8 +4,12 @@ Course, carnage et barbe à papa, dans une fête foraine maudite, la nuit.
 LANCER LE JEU
   BoucherieForaine.exe     version PC, écran, clavier, souris ou manette
   BoucherieForaineVR.exe   version PC VR, à lancer casque branché avec SteamVR, Meta Quest Link ou Virtual Desktop déjà ouvert
-Aucune installation. Au premier lancement, la carte graphique prépare les images : le chargement est plus long que les fois suivantes.
-Windows peut afficher un avertissement SmartScreen parce que les .exe ne sont pas signés : Informations complémentaires, puis Exécuter quand même.
+Aucune installation. Les fichiers .pck sont les données du jeu : garde-les à côté des .exe.
+Au premier lancement, la carte graphique prépare les images : le chargement est plus long que les fois suivantes.
+
+SI WINDOWS BLOQUE LE JEU
+  Fenêtre bleue « Windows a protégé votre ordinateur » : clique sur Informations complémentaires, puis sur Exécuter quand même. Les .exe ne sont pas signés, c'est tout.
+  « Windows ne parvient pas à accéder au périphérique, au chemin d'accès ou au fichier » : Windows vérifie encore le fichier. Attends une minute et réessaie.
 
 GAGNER, AU CHOIX
   1. Finir les 3 tours du circuit en passant les portes vertes.

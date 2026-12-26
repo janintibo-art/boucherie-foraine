@@ -54,8 +54,9 @@ jobs:
           godot --headless --path jeu --import
           godot --headless --path jeu --export-release "PC" ../build/BoucherieForaine.exe
           godot --headless --path jeu --export-release "PC VR" ../build/BoucherieForaineVR.exe
-          for f in build/BoucherieForaine.exe build/BoucherieForaineVR.exe; do
-            if [ "$(stat -c %s "$f")" -lt 100000000 ]; then echo "::error::$f est incomplet"; exit 1; fi
+          for f in BoucherieForaine BoucherieForaineVR; do
+            cmp "build/$f.exe" "$HOME/.local/share/godot/export_templates/$GODOT.stable/windows_release_x86_64.exe"
+            if [ "$(stat -c %s "build/$f.pck")" -lt 40000000 ]; then echo "::error::$f.pck est incomplet"; exit 1; fi
           done
 
       - name: Jouer une partie de contrôle
@@ -66,11 +67,10 @@ jobs:
       - name: Faire le zip
         run: |
           mkdir -p zip/boucherie_foraine
-          cp build/BoucherieForaine.exe build/BoucherieForaineVR.exe LISEZMOI.txt zip/boucherie_foraine/
+          cp build/BoucherieForaine.exe build/BoucherieForaine.pck build/BoucherieForaineVR.exe build/BoucherieForaineVR.pck LISEZMOI.txt zip/boucherie_foraine/
           cd zip && zip -q -r "../boucherie_foraine_$VERSION.zip" boucherie_foraine
 
       - name: Publier dans Releases
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$VERSION" "boucherie_foraine_$VERSION.zip" --target "$GITHUB_SHA" --title "Boucherie Foraine $VERSION" --notes-file NOUVEAUTES.md
+        run: bash .github/publier.sh "$VERSION" "boucherie_foraine_$VERSION.zip"

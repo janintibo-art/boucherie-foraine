@@ -43,6 +43,7 @@ func _ready() -> void:
 	if G.music.stream == null: G.music.stream = G.snd("musique", true)
 	if not G.music.playing: G.music.play()
 	if auto: auto = false; _play()
+	if G.demo.has("essai"): add_child(load("res://scripts/essai.gd").new())
 
 func _progress(k: float, t: String) -> void: menu.load_k = k; menu.load_t = t; await get_tree().process_frame; await get_tree().process_frame
 
@@ -54,6 +55,7 @@ func _showcase() -> void:
 ## mesures.txt : une ligne toutes les 10 s de course (images par seconde, temps de calcul), pour regler le jeu sur la vraie machine
 var _mes := PackedFloat32Array()
 var _mes_l := PackedStringArray()
+var _avant_us := 0 ## heure de l'image precedente : le dt du moteur est plafonne quand le jeu rame, la vraie duree se lit a l'horloge
 var _mes_g := 0.0
 var _mes_c := 0.0
 func _mesure(ms: float) -> void:
@@ -75,8 +77,8 @@ func _capture() -> void:
 
 ## resolution adaptative : si la carte graphique ne suit pas, la 3D est calculee un peu plus petite ; elle remonte des que possible
 func _process(dt: float) -> void:
-	var reel := dt / maxf(Engine.time_scale, 0.05); _res_t += reel; if ready_: _mesure(reel * 1000.0)
-	if _res_t < 1.0 or not ready_ or not G.demo.is_empty(): return
+	var top_us := Time.get_ticks_usec(); var reel := (top_us - _avant_us) / 1000000.0 if _avant_us else dt; _avant_us = top_us; _res_t += reel; if ready_: _mesure(reel * 1000.0)
+	if _res_t < 1.0 or not ready_ or not (G.demo.is_empty() or G.demo.has("essai")): return
 	_res_t = 0.0; var vp := get_viewport(); var ms := RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid()); var top: float = World.ECHELLE[G.cfg.qualite] if not rig.xr_ok else 1.0; var k := vp.scaling_3d_scale
 	var budget := 1000.0 / 60.0 if not rig.xr_ok else 1000.0 / maxf(60.0, Engine.physics_ticks_per_second)
 	if ms > budget * 0.88: k = maxf(0.5, k * clampf(sqrt(budget * 0.76 / ms), 0.75, 0.96))
