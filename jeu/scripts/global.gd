@@ -1,5 +1,6 @@
 extends Node
 ## Reglages, commandes, sons, matieres et ressources partagees.
+const VERSION := "v2" ## affichee au menu et reprise par GitHub pour nommer la version publiee
 const SAVE := "user://boucherie.cfg"
 const CARS := ["faucheuse", "corbillard", "glacier", "tamponneuse", "barbapapa", "bolide"]
 const SPECS := {

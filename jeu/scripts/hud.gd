@@ -53,7 +53,7 @@ func _wr() -> int: return game.cars.filter(func(c): return c != game.player and 
 
 func _status() -> void:
 	var g := game; var W := size.x; var x := 44.0 * S
-	for r in [["PIÉTONS", "%d / %d" % [g.crowd.killed, g.crowd.total], 50], ["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1], 118], ["TOUR", "%d / %d   P%d" % [clampi(g.player.lap, 1, Game.LAPS), Game.LAPS, g.rank], 186]]:
+	for r in [["PIÉTONS", "%d / %d" % [g.kills, g.kills + g.crowd.total - g.crowd.killed], 50], ["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1], 118], ["TOUR", "%d / %d   P%d" % [clampi(g.player.lap, 1, Game.LAPS), Game.LAPS, g.rank], 186]]:
 		var y: float = r[2] * S; _plate(Rect2(x, y - 8 * S, 330 * S, 58 * S)); txt(G.f_ui, Vector2(x + 24 * S, y + 32 * S), r[0], 27, Color(0.95, 0.55, 0.42)); txt(G.f_bold, Vector2(x + 306 * S, y + 36 * S), r[1], 38, CREAM, 2)
 	var low := g.clock < 15.0 and g.running; var pul := 1.0 + (0.10 * absf(sin(g.time * 7.0)) if low else 0.0)
 	_plate(Rect2(W / 2 - 150 * S, 26 * S, 300 * S, 104 * S), 0.6); txt(G.f_title, Vector2(W / 2, 112 * S), _time(ceilf(g.clock)), 92 * pul, Color(1.0, 0.12, 0.08) if low else CREAM, 1, 6)
@@ -96,14 +96,17 @@ func _map(c: Vector2, r: float) -> void:
 		var q: Vector2 = f.call(k.global_position); q = q.limit_length(r); draw_circle(c + q, 7 * S, Color(1, 0.7, 0.1))
 	var cp: Vector2 = f.call(w.track[w.L.checkpoints[p.cp]]); draw_circle(c + cp.limit_length(r), 9 * S, Color(0.2, 1, 0.35)); draw_colored_polygon(PackedVector2Array([c + Vector2(0, -13) * S, c + Vector2(9, 10) * S, c + Vector2(-9, 10) * S]), Color.WHITE); draw_arc(c, r * 1.05, 0, TAU, 64, RED, 4 * S, true)
 
-func _pops() -> void: # les plus recents en bas, les autres s'empilent au-dessus sans se chevaucher
+func _pops() -> void: # les plus recents en bas, les autres s'empilent au-dessus sans se chevaucher ni couvrir les messages du haut
 	var cam := get_viewport().get_camera_3d(); if not cam: return
-	var used: Array = []
-	for n in mini(7, game.pops.size()):
+	var used: Array = []; var haut := size.y * 0.27 + 100.0 * S
+	for m in game.msgs: if not m.big: haut += 50.0 * S
+	for n in mini(5, game.pops.size()):
 		var q: Dictionary = game.pops[game.pops.size() - 1 - n]
 		if cam.is_position_behind(q.p): continue
 		var s: Vector2 = cam.unproject_position(q.p) * (size / Vector2(get_viewport().get_visible_rect().size)); s.y -= q.a * 90.0 * S; s.x = clampf(s.x, 320.0 * S, size.x - 320.0 * S)
-		for t in 8: for u in used: if absf(u.x - s.x) < 380.0 * S and absf(u.y - s.y) < 50.0 * S: s.y = u.y - 52.0 * S
+		if n == 0: s.y = clampf(s.y, haut, size.y * 0.80)
+		for t in 5: for u in used: if absf(u.x - s.x) < 600.0 * S and absf(u.y - s.y) < 58.0 * S: s.y = u.y - 60.0 * S
+		if s.y < haut: continue
 		used.append(s); var k: float = 1.0 - clampf((q.a - 0.8) * 2.0, 0, 1)
 		txt(G.f_title, s, q.t, 40 + 3 * mini(q.k, 6), Color(1, 0.82 - 0.07 * mini(q.k, 9), 0.25, k), 1, 7)
 
@@ -125,7 +128,7 @@ func _tab() -> void:
 	var g := game; _map(Vector2(150, 150) * S, 118 * S); var x := 300.0 * S; var low := g.clock < 15.0
 	txt(G.f_title, Vector2(size.x - 24 * S, 122 * S), _time(ceilf(g.clock)), 128, Color(1, 0.12, 0.08) if low else CREAM, 2); txt(G.f_ui, Vector2(x, 60 * S), "TOUR %d/%d" % [clampi(g.player.lap, 1, Game.LAPS), Game.LAPS], 48, Color(0.5, 0.9, 1)); txt(G.f_ui, Vector2(x, 112 * S), "POSITION %d" % g.rank, 40, CREAM)
 	var y := 196.0 * S
-	for r in [["PIÉTONS", "%d / %d" % [g.crowd.killed, g.crowd.total]], ["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1]], ["CRÉDITS", _fmt(g.credits)]]: txt(G.f_ui, Vector2(x, y), r[0], 42, Color(0.95, 0.55, 0.42)); txt(G.f_bold, Vector2(size.x - 24 * S, y), r[1], 54, CREAM, 2); y += 58 * S
+	for r in [["PIÉTONS", "%d / %d" % [g.kills, g.kills + g.crowd.total - g.crowd.killed]], ["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1]], ["CRÉDITS", _fmt(g.credits)]]: txt(G.f_ui, Vector2(x, y), r[0], 42, Color(0.95, 0.55, 0.42)); txt(G.f_bold, Vector2(size.x - 24 * S, y), r[1], 54, CREAM, 2); y += 58 * S
 	for e in [["NITRO", (100.0 if g.player.free_nitro > 0 else g.player.nitro), Color(0.15, 0.65, 1.0), 385.0], ["TÔLE", g.player.health, Color(1.0 - g.player.health * 0.0085, 0.12 + g.player.health * 0.007, 0.10), 435.0]]: txt(G.f_ui, Vector2(30 * S, (e[3] + 30) * S), e[0], 36, CREAM); draw_rect(Rect2(140 * S, e[3] * S, size.x - 170 * S, 34 * S), Color(0.10, 0.05, 0.06)); draw_rect(Rect2(140 * S, e[3] * S, (size.x - 170 * S) * e[1] * 0.01, 34 * S), e[2])
 	var fx := _effects(); if fx.size() > 0: txt(G.f_bold, Vector2(size.x / 2, 530 * S), "%s  %d" % [fx[0][0], ceil(fx[0][1])], 44, fx[0][2], 1)
 	elif g.player.health < 70.0: txt(G.f_ui, Vector2(size.x / 2, 528 * S), "B : RÉPARER (%d)" % g.repair_cost(), 40, Color(1, 0.75, 0.3), 1)

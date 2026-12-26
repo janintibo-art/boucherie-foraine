@@ -54,7 +54,7 @@ func start(kind: String) -> void:
 		c.teleport(Transform3D(Basis.looking_at(world.tdir[ti]), P)); c.ti = ti; cars.append(c); c.ghost = 0.0; c.locked = true
 		if pl: player = c
 		else: Ai.init(c, [0.30, 0.55, 0.8][G.cfg.difficulte] * randf_range(0.7, 1.3), [0.35, 0.65, 1.0][G.cfg.difficulte] * randf_range(0.8, 1.1))
-	crowd.start([240, 320, 400][G.cfg.difficulte], [150, 210, 270][G.cfg.qualite] if not G.vr else [110, 150, 180][G.cfg.qualite])
+	crowd.start([240, 320, 400][G.cfg.difficulte], [150, 210, 270, 330][G.cfg.qualite] if not G.vr else [110, 150, 180, 220][G.cfg.qualite])
 	_gifts(); _gates()
 	_anthem = AudioStreamPlayer.new(); _anthem.stream = G.snd("foule", true); _anthem.bus = "Effets"; _anthem.volume_db = -13.0; add_child(_anthem); _anthem.play()
 
@@ -96,7 +96,9 @@ func on_kill(car: Car, p: Vector3, sp: float, how: String, l: Vector3) -> void:
 	elif sp > 40.0: t = "À PLEINE BALLE"; v = 110
 	else: t = SPLAT[randi() % SPLAT.size()]
 	v = int(v * minf(1.0 + (combo - 1) * 0.5, 6.0)); credits += v; earned += v; var s: float = [2.6, 1.7, 1.0][G.cfg.difficulte] * (1.0 if combo < 4 else 0.45); clock += s
-	pops.append({"p": p + Vector3.UP * 2.0, "t": "%s +%d" % [t, v], "a": 0.0, "k": combo})
+	var der: Dictionary = pops[-1] if pops.size() > 0 else {} # meme mort en rafale : une seule ligne, "x3"
+	if der.get("n", "") == t and der.a < 0.5: der.c += 1; der.v += v; der.a = 0.0; der.k = combo; der.t = "%s x%d +%d" % [t, der.c, der.v]; der.p = der.p.lerp(p + Vector3.UP * 2.0, 0.35)
+	else: pops.append({"p": p + Vector3.UP * 2.0, "t": "%s +%d" % [t, v], "a": 0.0, "k": combo, "n": t, "c": 1, "v": v})
 	if pops.size() > 14: pops.pop_front()
 	if COMBO.has(combo): msg("%s !" % COMBO[combo], Color(1.0, 0.12, 0.08), true); credits += combo * 60; earned += combo * 60; G.play("laugh%d" % (combo % 2), null, -4.0, 1.0, 1.2)
 	if combo in [5, 12] and not G.vr and G.cfg.secousses: _slow = 0.55

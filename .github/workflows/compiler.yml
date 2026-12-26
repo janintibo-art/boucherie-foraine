@@ -1,14 +1,15 @@
 name: Compiler et publier
 
 # Se lance uniquement à la demande :
-#   gh workflow run compiler.yml -R janintibo-art/boucherie-foraine -f version=v1
+#   gh workflow run compiler.yml -R janintibo-art/boucherie-foraine
 # Compile les deux .exe, joue une partie de contrôle, puis publie le zip dans Releases.
+# Le numéro publié est celui du jeu (VERSION dans jeu/scripts/global.gd).
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version à publier (v1, v2...)"
-        required: true
+        description: "Facultatif : le numéro est lu dans le jeu"
+        required: false
         type: string
 
 permissions:
@@ -22,17 +23,22 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      VERSION: ${{ inputs.version }}
+      DEMANDEE: ${{ inputs.version }}
       GODOT: "4.7.2"
       SOMME_GODOT: 9aa00f7a605200940bce3027a567b782f49bd8e940dd06ae9e987bd65aee1b1467edd56ed84fcdcbdd44354bf613bdbb4e5d2913e925850368e150c59ed54c65
       SOMME_MODELES: ca4d71c4d7b81dfc15d1a98baa07534aa95b03fdda78a0075b06672e1648d2e5f40980c9adc28d23e1b92e732ee7bf3461997aa804af74ec2fcd7a93ccb84079
     steps:
-      - name: Vérifier le numéro de version
-        run: |
-          if [[ ! "$VERSION" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then echo "::error::Il faut une version comme v1 ou v1.2"; exit 1; fi
-
       - name: Récupérer les sources
         uses: actions/checkout@v6
+
+      - name: Lire le numéro de version
+        run: |
+          VERSION=$(sed -n 's/^const VERSION := "\([^"]*\)".*/\1/p' jeu/scripts/global.gd)
+          if [[ ! "$VERSION" =~ ^v[0-9]+(\.[0-9]+)*$ ]]; then echo "::error::VERSION est absente ou mal écrite dans jeu/scripts/global.gd"; exit 1; fi
+          n=${VERSION#v}; n=${n%%.*}
+          if ! grep -q "^const INCLUSES := $n " jeu/scripts/maj.gd; then echo "::error::INCLUSES doit valoir $n dans jeu/scripts/maj.gd"; exit 1; fi
+          if [ -n "$DEMANDEE" ] && [ "$DEMANDEE" != "$VERSION" ]; then echo "::notice::Le jeu est en version $VERSION : c'est elle qui est publiée, pas $DEMANDEE."; fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
 
       - name: Installer Godot et ses modèles d'export Windows
         run: |
@@ -74,3 +80,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/publier.sh "$VERSION" "boucherie_foraine_$VERSION.zip"
+
+      - name: Garder le zip une semaine si Releases l'a refusé
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          path: boucherie_foraine_*.zip
+          archive: false
+          if-no-files-found: ignore
+          retention-days: 7

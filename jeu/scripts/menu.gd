@@ -10,7 +10,7 @@ var hot: Array = []
 var t := 0.0
 const CREAM := Color(1.0, 0.90, 0.72)
 const RED := Color(0.86, 0.05, 0.04)
-const Q := ["BASSE", "MOYENNE", "HAUTE"]
+const Q := ["BASSE", "MOYENNE", "HAUTE", "ULTRA"]
 var load_k := -1.0
 var load_t := ""
 
@@ -60,7 +60,7 @@ func _change(a: String, d: int) -> void:
 		var k := a.substr(3); if c[k] < 5 and c.banque >= up_cost(c[k]): c.banque -= up_cost(c[k]); c[k] += 1; G.play("caisse"); G.save()
 		else: G.play("malus", null, -8.0)
 	elif a == "voiture": c.voiture = posmod(c.voiture + d, G.CARS.size()); choose.emit("voiture")
-	elif a in ["difficulte", "qualite", "gore"]: c[a] = posmod(c[a] + d, 3); choose.emit(a)
+	elif a in ["difficulte", "qualite", "gore"]: c[a] = posmod(c[a] + d, 4 if a == "qualite" else 3); choose.emit(a)
 	elif a in ["musique", "effets"]: c[a] = clampi(c[a] + d, 0, 10); G.apply_cfg()
 	elif a in ["secousses", "vignette", "horizon", "plein_ecran"]: c[a] = 1 - c[a]; G.apply_cfg()
 	else: return
@@ -108,7 +108,7 @@ func _draw() -> void:
 			txt(G.f_title, Vector2(bx, by), sp.nom, 66, Color(1, 0.8, 0.3), 0, 8); txt(G.f_ui, Vector2(bx, by + 40 * S), sp.txt, 29, CREAM, 0, 6)
 			for q in [["VITESSE", (sp.vmax - 45.0) / 25.0], ["PUNCH", (sp.acc - 9.0) / 8.0], ["BLINDAGE", sp.armor / 2.2], ["ADHÉRENCE", (sp.grip - 1.3) / 0.55]]: by += 34 * S; txt(G.f_ui, Vector2(bx + 150 * S, by + 40 * S), q[0], 26, Color(0.95, 0.6, 0.45), 2, 4); draw_rect(Rect2(bx + 164 * S, by + 24 * S, 380 * S, 14 * S), Color(0.1, 0.03, 0.04, 0.8)); draw_rect(Rect2(bx + 164 * S, by + 24 * S, 380 * S * clampf(q[1], 0.05, 1), 14 * S), RED)
 		else: txt(G.f_ui, Vector2(bx, by + 30 * S), sp.txt, 34, CREAM)
-		txt(G.f_ui, Vector2(x, size.y - 40 * S), "RECORD : %d CR     BANQUE : %d CR" % [G.cfg.meilleur, G.cfg.banque], 28, Color(0.75, 0.6, 0.5))
+		txt(G.f_ui, Vector2(x, size.y - 40 * S), "RECORD : %d CR     BANQUE : %d CR     VERSION %s" % [G.cfg.meilleur, G.cfg.banque, G.VERSION.trim_prefix("v")], 28, Color(0.75, 0.6, 0.5))
 
 func _controls(x: float, y: float) -> void:
 	var L := [["Accélérer / freiner", "Z / S  ou  flèches", "RT / LT"], ["Tourner", "Q / D  ou  flèches", "Stick gauche"], ["Frein à main", "ESPACE", "A"], ["Nitro", "MAJ", "B ou RB"], ["Réparer (payant)", "RET. ARRIÈRE ou E", "Y"], ["Remettre en piste", "R", "SELECT"], ["Caméra / rétro", "C / V", "X / clic stick droit"], ["Klaxon", "H", "LB"], ["Pause", "ÉCHAP", "START"]]

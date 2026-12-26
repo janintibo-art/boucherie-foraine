@@ -151,7 +151,7 @@ func _visuals() -> void:
 	var fz: float = -info.y[1]; var hy: float = info.zs * 0.78
 	if is_player:
 		for s in [-1.0, 1.0]:
-			var l := SpotLight3D.new(); l.position = Vector3(s * info.hw * 0.62, hy + 0.35, fz - 0.25); l.rotation = Vector3(-0.07, -s * 0.03, 0); l.light_color = Color(1.0, 0.90, 0.72); l.light_energy = 5.0; l.spot_range = 68.0; l.spot_angle = 31.0; l.spot_attenuation = 0.42; l.light_cull_mask = 0xFFFFD; l.spot_angle_attenuation = 0.8; l.shadow_enabled = s > 0 and not (G.vr and G.cfg.qualite == 0) and G.cfg.qualite > 0; l.shadow_blur = 1.2; l.light_volumetric_fog_energy = 1.1; add_child(l); heads.append(l)
+			var l := SpotLight3D.new(); l.position = Vector3(s * info.hw * 0.62, hy + 0.35, fz - 0.25); l.rotation = Vector3(-0.07, -s * 0.03, 0); l.light_color = Color(1.0, 0.90, 0.72); l.light_energy = 5.0; l.spot_range = 68.0; l.spot_angle = 31.0; l.spot_attenuation = 0.42; l.light_cull_mask = 0xFFFFD; l.spot_angle_attenuation = 0.8; l.shadow_enabled = (s > 0 or (G.cfg.qualite >= 3 and not G.vr)) and G.cfg.qualite > 0; l.shadow_blur = 1.2; l.light_volumetric_fog_energy = 1.1; add_child(l); heads.append(l)
 		# passants et voitures (calque 2) : faisceau a part, plus doux, sinon ils deviennent des silhouettes blanches
 		var doux := SpotLight3D.new(); doux.position = Vector3(0, hy + 0.35, fz - 0.25); doux.rotation.x = -0.05; doux.light_color = Color(1.0, 0.90, 0.72); doux.light_energy = 2.3; doux.light_specular = 0.6; doux.spot_range = 68.0; doux.spot_angle = 33.0; doux.spot_attenuation = 0.30; doux.spot_angle_attenuation = 0.8; doux.light_volumetric_fog_energy = 0.0; doux.light_cull_mask = 2; add_child(doux); heads.append(doux)
 		# eclaire le sol devant la voiture sans bruler les passants (calque 1 : decor seulement)
@@ -159,7 +159,7 @@ func _visuals() -> void:
 		tail = OmniLight3D.new(); tail.position = Vector3(0, 0.75, -info.y[0] + 0.45); tail.light_color = Color(1, 0.03, 0.02); tail.light_energy = 0.8; tail.light_specular = 0.0; tail.omni_range = 5.0; add_child(tail)
 		var u := OmniLight3D.new(); u.light_cull_mask = 1; u.light_specular = 0.35; u.position = Vector3(0, 0.16, 0); u.light_color = Color(0.05, 0.8, 1.0); u.light_energy = 2.2; u.omni_range = 3.4; u.light_volumetric_fog_energy = 0.0; add_child(u); heads.append(u)
 	else:
-		var l := SpotLight3D.new(); l.position = Vector3(0, hy, fz - 0.3); l.rotation.x = -0.06; l.light_color = Color(1.0, 0.88, 0.7); l.light_energy = 3.6; l.spot_attenuation = 0.5; l.light_cull_mask = PHARES; l.spot_range = 36.0; l.spot_angle = 34.0; l.distance_fade_enabled = true; l.distance_fade_begin = 60.0; add_child(l); heads.append(l)
+		var l := SpotLight3D.new(); l.position = Vector3(0, hy, fz - 0.3); l.rotation.x = -0.06; l.light_color = Color(1.0, 0.88, 0.7); l.light_energy = 3.6; l.spot_attenuation = 0.5; l.light_cull_mask = PHARES; l.spot_range = 36.0; l.spot_angle = 34.0; l.distance_fade_enabled = true; l.distance_fade_begin = 60.0; l.distance_fade_shadow = 35.0; l.shadow_enabled = G.cfg.qualite >= 3 and not G.vr; add_child(l); heads.append(l)
 	_push_dents()
 
 func _mesh(me: Mesh, part: String) -> MeshInstance3D:

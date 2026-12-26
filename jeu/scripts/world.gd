@@ -21,7 +21,7 @@ var anim: Array = []
 var fx: Node
 var env: Environment
 var moon: DirectionalLight3D
-const ECHELLE := [0.77, 1.0, 1.0] ## finesse de la 3D selon la qualite
+const ECHELLE := [0.77, 1.0, 1.0, 1.0] ## finesse de la 3D selon la qualite
 var game: Node
 var coaster: Array = []
 var trains: Array = []
@@ -108,6 +108,9 @@ func _tri(mesh: Mesh, xf: Transform3D) -> StaticBody3D:
 	var s: ConcavePolygonShape3D = mesh.create_trimesh_shape(); s.backface_collision = true
 	return _static(s, xf)
 
+## lampe qui porte des ombres en qualite ULTRA, seulement de pres
+func _ombre(l: OmniLight3D) -> void: l.set_meta("ombre", true); l.omni_shadow_mode = OmniLight3D.SHADOW_DUAL_PARABOLOID; l.distance_fade_shadow = 30.0; l.shadow_blur = 1.6; l.shadow_opacity = 0.85; l.shadow_enabled = not G.vr and G.cfg.qualite >= 3
+
 func _omni(pos: Vector3, c: Color, e: float, r: float, parent: Node = self, prio := 0) -> OmniLight3D:
 	var l := OmniLight3D.new(); l.position = pos; l.light_color = c; l.light_energy = e; l.omni_range = r; l.omni_attenuation = 1.25; l.light_specular = 0.35 if prio == 0 else 0.0; l.shadow_enabled = false
 	l.distance_fade_enabled = true; l.distance_fade_begin = 55.0 if low else 95.0; l.distance_fade_length = 20.0; l.light_volumetric_fog_energy = 0.9
@@ -135,15 +138,24 @@ func _sky() -> void:
 func apply_quality() -> void:
 	var q: int = G.cfg.qualite
 	var full := not G.vr
+	var ultra := full and q >= 3
 	env.volumetric_fog_enabled = full and q >= 1
 	env.volumetric_fog_density = 0.0075; env.volumetric_fog_albedo = Color(0.75, 0.70, 0.85); env.volumetric_fog_emission = Color(0.020, 0.010, 0.022); env.volumetric_fog_length = 110.0; env.volumetric_fog_anisotropy = 0.35; env.volumetric_fog_ambient_inject = 0.25; env.volumetric_fog_gi_inject = 0.0; env.volumetric_fog_sky_affect = 0.0
-	env.ssr_enabled = full and q >= 2; env.ssr_max_steps = 48; env.ssr_fade_in = 0.2; env.ssr_fade_out = 1.6; env.ssr_depth_tolerance = 0.6
+	env.ssr_enabled = full and q >= 2; env.ssr_max_steps = 96 if ultra else 48; env.ssr_fade_in = 0.2; env.ssr_fade_out = 1.6; env.ssr_depth_tolerance = 0.6
 	env.ssao_enabled = full and q >= 1; env.ssao_radius = 1.2; env.ssao_intensity = 2.0; env.ssao_power = 1.4
 	moon.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if full and q >= 1 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	moon.directional_shadow_max_distance = 90.0 if full else 45.0
+	if full:
+		# ULTRA : brume, reflets et ombres plus fins, lumiere indirecte des neons, ombres portees par les lampadaires, les stands et les phares adverses
+		var RS := RenderingServer; var ombres := RS.SHADOW_QUALITY_SOFT_HIGH if ultra else RS.SHADOW_QUALITY_SOFT_LOW
+		RS.environment_set_volumetric_fog_volume_size(128 if ultra else 64, 96 if ultra else 64); RS.environment_set_ssr_half_size(not ultra)
+		RS.environment_set_ssao_quality(RS.ENV_SSAO_QUALITY_HIGH if ultra else RS.ENV_SSAO_QUALITY_MEDIUM, not ultra, 0.5, 2, 50.0, 300.0)
+		env.ssil_enabled = ultra; env.ssil_radius = 6.0; env.ssil_intensity = 1.2; env.ssil_sharpness = 0.98; RS.environment_set_ssil_quality(RS.ENV_SSIL_QUALITY_MEDIUM, true, 0.5, 4, 50.0, 300.0)
+		RS.directional_shadow_atlas_set_size(8192 if ultra else 4096, true); RS.directional_soft_shadow_filter_set_quality(ombres); RS.positional_soft_shadow_filter_set_quality(ombres)
+		for l in lights: if is_instance_valid(l) and l.has_meta("ombre"): l.shadow_enabled = ultra
 	var vp := get_viewport()
 	if vp and full:
-		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
+		vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X, Viewport.MSAA_4X][q]; vp.positional_shadow_atlas_size = 4096 if ultra else 2048; vp.mesh_lod_threshold = 0.5 if ultra else 1.0
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; vp.scaling_3d_scale = ECHELLE[q]
 
@@ -202,7 +214,7 @@ func _kerbs() -> void:
 	var ar := SurfaceTool.new(); ar.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for k in 3:
 		var x := k * 0.75 - 0.75
-		for p in [[0, 0], [0.32, 0], [0.62, 0.45], [0, 0], [0.62, 0.45], [0.30, 0.45], [0.30, 0.45], [0.62, 0.45], [0.32, 0.9], [0.30, 0.45], [0.32, 0.9], [0, 0.9]]: ar.set_normal(Vector3.BACK); ar.add_vertex(Vector3(x + p[0], p[1] - 0.45, 0.07))
+		for p in [[0, 0], [0.62, 0.45], [0.32, 0], [0, 0], [0.30, 0.45], [0.62, 0.45], [0.30, 0.45], [0.32, 0.9], [0.62, 0.45], [0.30, 0.45], [0, 0.9], [0.32, 0.9]]: ar.set_normal(Vector3.BACK); ar.add_vertex(Vector3(x + p[0], p[1] - 0.45, 0.07))
 	ar.set_material(am); var am2 := ar.commit(); am.set_shader_parameter("chase", 0.0)
 	var pan := BoxMesh.new(); pan.size = Vector3(2.7, 1.25, 0.08); pan.material = G.mat("dark")
 	var i2 := 0
@@ -213,6 +225,7 @@ func _kerbs() -> void:
 			var p := track[i2] + side * (half_width + 5.6) + tdir[i2] * 5.0; p.y = height(p.x, p.z) + 1.35
 			var nd := Node3D.new(); add_child(nd); nd.look_at_from_position(p, p + (side - tdir[i2] * -0.9)); 
 			_add(pan, Transform3D(), nd, 170.0); var a3 := _add(am2, Transform3D(Basis().scaled(Vector3(1.0 if c < 0 else -1.0, 1, 1)), Vector3.ZERO), nd, 170.0); a3.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_omni(Vector3(0, 0.1, 1.4), Color(1.0, 0.42, 0.06), 2.2, 9.0, nd)
 			am.set_shader_parameter("flicker", 0.0); i2 += 7
 		else: i2 += 1
 
@@ -327,10 +340,11 @@ func _coaster() -> void:
 func _stand(o: Array) -> void:
 	var p := Vector3(o[1], height(o[1], o[2]), o[2]); var X := Transform3D(Basis(Vector3.UP, deg_to_rad(o[3])), p); var M := G.model("res://assets/props/%s.glb" % o[0])
 	var n := Node3D.new(); n.transform = X; add_child(n); _add(M.stand_dur[0], Transform3D(), n, 230.0)
-	var sm := _add(text(SIGNS[o[0]], 0.74, G.neon(Color(1.0, 0.62, 0.12), 3.4, 0.0, 0.10), 0.05, G.f_sign), Transform3D(Basis(Vector3.UP, PI), Vector3(0, 4.25, -2.02)), n, 130.0); sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var tx := text(SIGNS[o[0]], 0.74, G.neon(Color(1.0, 0.62, 0.12), 3.4, 0.0, 0.10), 0.05, G.f_sign); var kt := minf(1.0, 4.7 / tx.get_aabb().size.x) # le texte tient dans le cadre en neon, large de 5,2 m
+	var sm := _add(tx, Transform3D(Basis(Vector3.UP, PI).scaled(Vector3(kt, kt, 1.0)), Vector3(0, 4.25, -2.02)), n, 130.0); sm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var bs := BoxShape3D.new(); bs.size = Vector3(6.2, 4.0, 3.5); var b := _static(bs, X * Transform3D(Basis(), Vector3(0, 2, 0)))
 	var c: Color = {"stand_tir": Color(0.45, 0.75, 1.0), "stand_sucre": Color(1.0, 0.45, 0.70), "stand_chamboule": Color(1.0, 0.66, 0.35), "stand_loterie": Color(0.85, 0.45, 1.0)}[o[0]]
-	var l := _omni(Vector3(0, 2.5, -1.3), c, 2.6, 8.5, n); l.distance_fade_begin = 45.0 if low else 75.0
+	var l := _omni(Vector3(0, 2.5, -1.3), c, 2.6, 8.5, n); l.distance_fade_begin = 45.0 if low else 75.0; _ombre(l)
 	var d := {"pos": p, "x": X, "node": n, "body": b, "light": l, "kind": o[0], "alive": true}; stands.append(d); b.set_meta("stand", d)
 
 func _forest() -> void:
@@ -371,14 +385,15 @@ func _prop(o: Array) -> void:
 	b.add_child(c); var mi := _add(me, Transform3D(), b, 260.0 if k == "lampadaire" else 125.0)
 	if k == "dodgem":
 		for s in me.get_surface_count(): if me.surface_get_material(s) == G.mat("tint"): var mm: StandardMaterial3D = G.mat("tint").duplicate(); mm.albedo_color = Color.from_hsv(randf(), 0.9, 0.55); mi.set_surface_override_material(s, mm)
-	if k == "lampadaire": b.light = _omni(Vector3(0, 4.15, 0), Color(1.0, 0.66, 0.36), 5.5, 17.0, b); b.light.light_specular = 0.5; lamps.append(b)
+	if k == "lampadaire": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # sinon ses globes cachent sa propre lumiere
+	if k == "lampadaire": b.light = _omni(Vector3(0, 4.15, 0), Color(1.0, 0.66, 0.36), 5.5, 17.0, b); b.light.light_specular = 0.5; _ombre(b.light); lamps.append(b)
 	add_child(b); var ce := _cell(b.position); b.set_meta("cell", ce)
 	if not cells.has(ce): cells[ce] = []
 	cells[ce].append(b)
 
 func _garlands() -> void:
 	# guirlandes d'ampoules tendues entre lampadaires voisins
-	var bulb := SphereMesh.new(); bulb.radius = 0.055; bulb.height = 0.11; bulb.radial_segments = 6; bulb.rings = 3; bulb.material = G.mat("fil")
+	var bulb := SphereMesh.new(); bulb.radius = 0.055; bulb.height = 0.11; bulb.radial_segments = 6 if low else 10; bulb.rings = 3 if low else 5; bulb.material = G.mat("fil")
 	var done := {}
 	for a in lamps:
 		var best := []

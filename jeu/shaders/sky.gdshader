@@ -13,7 +13,7 @@ void sky() {
 	float n = texture(noise, uv * 0.10 + 0.13).r * 0.62 + texture(noise, uv * 0.31).r * 0.26 + texture(noise, uv * 1.1).b * 0.12;
 	float cl = smoothstep(0.42, 0.72, n) * smoothstep(-0.02, 0.18, d.y);
 	if (!AT_CUBEMAP_PASS) {
-		vec3 g = floor(d * 420.0); float s = step(0.9986, h(g));
+		vec3 g = floor(d * 300.0); vec3 o = fract(d * 300.0) - 0.5; float s = step(0.9948, h(g)) * smoothstep(0.34, 0.0, length(o)) * 2.4; // etoiles rondes
 		c += vec3(0.8, 0.85, 1.0) * s * (0.25 + 0.75 * h(g + 3.0)) * smoothstep(0.05, 0.35, d.y) * (1.0 - cl);
 		float disk = smoothstep(0.99905, 0.99925, md);
 		vec3 q = d * 34.0; float crat = texture(noise, q.xy * 0.13).r * 0.6 + texture(noise, q.zy * 0.4).b * 0.25;

@@ -18,11 +18,12 @@ var _lents := PackedStringArray()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; main = get_parent(); seed(4)
 	var ec := DisplayServer.window_get_current_screen(); var s := DisplayServer.screen_get_size(ec); var w := DisplayServer.window_get_size()
-	_dit("BOUCHERIE FORAINE, essai automatique du %s" % Time.get_datetime_string_from_system(false, true))
+	_dit("BOUCHERIE FORAINE %s, essai automatique du %s" % [G.VERSION, Time.get_datetime_string_from_system(false, true)])
 	_dit("%s | pilote %s | %s | %s, %d coeurs | ecran %d x %d a %.0f Hz | fenetre %d x %d | mises a jour : %s" % [RenderingServer.get_video_adapter_name(), " ".join(OS.get_video_adapter_driver_info()), RenderingServer.get_video_adapter_api_version(), OS.get_processor_name(), OS.get_processor_count(), s.x, s.y, DisplayServer.screen_get_refresh_rate(ec), w.x, w.y, ", ".join(Maj.faites) if Maj.faites else "aucune"])
 	_dit("jeu pret %.1f s apres son lancement" % (Time.get_ticks_msec() / 1000.0))
 	var d := clampf(float(G.demo.essai), 5.0, 600.0)
 	await _phase("menu", 3.0); await _photo("menu")
+	G.cfg.qualite = clampi(int(G.demo.get("q", "3")), 0, 3); main.world.apply_quality(); _dit("qualite %d" % G.cfg.qualite)
 	main._play(); g = main.game; main.auto_drive = true; Ai.init(g.player, 0.0, 0.9)
 	await _phase("depart", 2.0); await _photo("depart")
 	while not g.running: await get_tree().process_frame
@@ -31,7 +32,7 @@ func _ready() -> void:
 	_vue(0); _groupe(); await _phase("carnage", 1.2); await _photo("carnage_1"); await _phase("carnage", 1.0); await _photo("carnage_2")
 	_vue(2); await _phase("vue interieure", 5.0); await _photo("interieur")
 	_vue(0)
-	for q in [1, 0]: G.cfg.qualite = q; main.world.apply_quality(); await _phase("qualite %d" % q, 5.0); await _photo("qualite_%d" % q)
+	for q in [3, 2, 1, 0]: G.cfg.qualite = q; main.world.apply_quality(); await _phase("qualite %d" % q, 5.0); await _photo("qualite_%d" % q)
 	_dit("fin : %d passants fauches, %d credits, tole %.0f" % [g.kills, g.credits, g.player.health]); get_tree().quit()
 
 func _vue(m: int) -> void: main.rig.mode = m; main.rig._apply_mode()

@@ -30,10 +30,11 @@ void fragment() {
 	float gr = max(0.0, 1.0 - road - pav - dirt);
 	vec4 A = texture(t_asphalt, uv * 0.29), P = texture(t_pavers, uv * 0.30), D = texture(t_dirt, uv * 0.20), V = texture(t_grass, uv * 0.27);
 	vec4 V2 = texture(t_grass, uv.yx * 0.071);
-	vec3 col = A.rgb * road + P.rgb * pav + D.rgb * dirt + mix(V.rgb, V2.rgb, 0.4) * gr;
+	// les textures sont tres sombres : chaque sol est remonte a une clarte de vrai sol humide la nuit
+	vec3 col = A.rgb * road * 1.9 + P.rgb * pav * 1.6 + D.rgb * dirt * 2.6 + mix(V.rgb, V2.rgb, 0.4) * gr * 5.0;
 	float rgh = A.a * road + P.a * pav + D.a * dirt + V.a * gr;
 	vec3 nm = texture(n_asphalt, uv * 0.29).rgb * road + texture(n_pavers, uv * 0.30).rgb * pav + texture(n_dirt, uv * 0.20).rgb * dirt + texture(n_grass, uv * 0.27).rgb * gr;
-	col *= 1.05 + 0.85 * big.r;
+	col *= 1.28 + 0.42 * big.r;
 	// flaques et sol humide
 	float slope = smoothstep(0.985, 0.998, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz).y);
 	float pud = smoothstep(0.55, 0.68, s.a + (mid.r - 0.5) * 0.55) * (road + pav * 0.85 + dirt * 0.8) * slope * wet;

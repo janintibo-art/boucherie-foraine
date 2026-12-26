@@ -64,7 +64,7 @@ func _mesure(ms: float) -> void:
 	var tot := 0.0; for v in _mes: tot += v
 	if tot < 10000.0: return
 	var n := _mes.size(); _mes.sort(); var vp := get_viewport(); var sz: Vector2 = Vector2(DisplayServer.window_get_size()) if not rig.xr_ok else rig.xr.get_render_target_size()
-	if _mes_l.is_empty(): _mes_l.append("%s | %s | %s | %s | %d coeurs | maj %s" % ["VR " + rig.xr.get_name() if rig.xr_ok else "PC", RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), OS.get_processor_name(), OS.get_processor_count(), ",".join(Maj.faites)])
+	if _mes_l.is_empty(): _mes_l.append("%s | %s | %s | %s | %s | %d coeurs | maj %s" % [G.VERSION, "VR " + rig.xr.get_name() if rig.xr_ok else "PC", RenderingServer.get_video_adapter_name(), RenderingServer.get_video_adapter_api_version(), OS.get_processor_name(), OS.get_processor_count(), ",".join(Maj.faites)])
 	_mes_l.append("%s  %d x %d  qualite %d  finesse 3D %.2f  images/s : moyenne %.0f, 1%% les plus lentes %.0f  carte graphique %.1f ms  rendu processeur %.1f ms  physique %.1f ms  appels %d" % [Time.get_time_string_from_system(), int(sz.x), int(sz.y), G.cfg.qualite, vp.scaling_3d_scale, n * 1000.0 / tot, 1000.0 / maxf(0.1, _mes[int(n * 0.99)]), _mes_g / n, _mes_c / n, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)])
 	if _mes_l.size() > 200: _mes_l.remove_at(1)
 	var f := FileAccess.open(G.dossier().path_join("mesures.txt"), FileAccess.WRITE); if f: f.store_string("\r\n".join(_mes_l) + "\r\n")

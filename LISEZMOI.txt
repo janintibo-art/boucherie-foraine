@@ -1,4 +1,4 @@
-BOUCHERIE FORAINE - version 1
+BOUCHERIE FORAINE - version 2
 Course, carnage et barbe à papa, dans une fête foraine maudite, la nuit.
 
 LANCER LE JEU
@@ -47,7 +47,7 @@ Manettes HTC Vive et Windows Mixed Reality : frein à main pavé gauche, nitro p
 Confort, dans Options : bords assombris quand ça tourne, et horizon stable (la voiture penche, pas ta tête). Les deux sont activés au départ.
 
 RÉGLAGES
-Menu Options : qualité des images (basse, moyenne, haute), dose de sang, volume, secousses, plein écran.
+Menu Options : qualité des images (basse, moyenne, haute, et ultra pour les grosses cartes graphiques), dose de sang, volume, secousses, plein écran.
 La finesse de la 3D baisse toute seule quand la carte graphique ne suit pas. Si ça rame encore, baisse la qualité des images.
 Les réglages et la banque sont dans %APPDATA%\Godot\app_userdata\Boucherie Foraine\boucherie.cfg et servent aux deux versions.
 
@@ -56,7 +56,9 @@ F12 prend une capture d'écran (version PC), rangée dans le dossier captures à
 Pendant la course, le jeu note sa fluidité dans mesures.txt, à côté du jeu. Ce fichier reste sur ton PC et sert à régler la suite.
 
 MISES À JOUR
-Les prochaines seront de petits fichiers maj_2.pck, maj_3.pck, à poser à côté des .exe. Le jeu les prend tout seul, sans tout retélécharger.
+Une mise à jour peut venir en petit fichier maj_N.pck, à poser à côté des .exe : le jeu le prend tout seul, sans tout retélécharger.
+Le jeu entier, dernière version comprise, est ici : https://github.com/janintibo-art/boucherie-foraine/releases
+Le numéro de version est affiché en bas du menu.
 
 SOURCES
 Le projet Godot 4.7.2 et les scripts Python qui fabriquent voitures, passants, décors, textures et sons sont ici :

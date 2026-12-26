@@ -25,7 +25,7 @@ Le chrono descend sans arrêt. Chaque passant fauché, chaque choc et chaque cas
 
 | | |
 |---|---|
-| ![Grille de départ](captures/1_grille_de_depart.jpg) | ![Sortie de grille](captures/3_sortie_de_grille.jpg) |
+| ![Grille de départ](captures/1_grille_de_depart.jpg) | ![Sous le chapiteau](captures/3_chapiteau.jpg) |
 | ![Vue du conducteur](captures/4_vue_conducteur.jpg) | ![La bouche du clown](captures/5_bouche_du_clown.jpg) |
 | ![Course en VR](captures/6_vr_course.jpg) | ![Menu en VR](captures/7_vr_menu.jpg) |
 
@@ -51,7 +51,7 @@ Le chrono descend sans arrêt. Chaque passant fauché, chaque choc et chaque cas
 Sans rien installer, GitHub compile les deux .exe et publie le zip dans Releases :
 
 ```bash
-gh workflow run compiler.yml -R janintibo-art/boucherie-foraine -f version=v1
+gh workflow run compiler.yml -R janintibo-art/boucherie-foraine
 ```
 
 Sur un ordinateur, avec Godot 4.7.2 et ses modèles d'export Windows :

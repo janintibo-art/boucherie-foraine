@@ -47,7 +47,7 @@ func _setup_vr() -> void:
 	if rates.size() > 0: rate = 72.0; for r in rates: if r <= 91.0 and r > rate: rate = r
 	if rates.size() > 0: xr.set_display_refresh_rate(rate)
 	if rate > 1.0: Engine.physics_ticks_per_second = int(round(rate))
-	xr.render_target_size_multiplier = [0.75, 0.9, 1.05][G.cfg.qualite]; get_viewport().vrs_mode = Viewport.VRS_XR; xr.vrs_strength = [1.6, 1.2, 0.8][G.cfg.qualite]; xr.vrs_min_radius = 26.0
+	xr.render_target_size_multiplier = [0.75, 0.9, 1.05, 1.25][G.cfg.qualite]; get_viewport().vrs_mode = Viewport.VRS_XR; xr.vrs_strength = [1.6, 1.2, 0.8, 0.5][G.cfg.qualite]; xr.vrs_min_radius = 26.0
 	origin = XROrigin3D.new(); origin.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(origin); origin.current = true
 	xr_cam = XRCamera3D.new(); xr_cam.near = 0.04; xr_cam.far = 700.0; origin.add_child(xr_cam); xr_cam.current = true
 	var me: Mesh = G.model("res://assets/props/main.glb").main[0]
