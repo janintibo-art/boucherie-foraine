@@ -1,6 +1,6 @@
 class_name World
 extends Node3D
-## Le parc : sol, circuit, maneges, lumieres, objets destructibles.
+## Un circuit : sol, piste, decor, lumieres, objets destructibles. Ce script est la fete foraine ; ville.gd en herite pour Neo-Boucherie.
 const N := 221
 const HALF := 220.0
 const PROPS := { # masse, forme, explosif
@@ -33,13 +33,56 @@ var lamps: Array = []
 var lights: Array = []
 var low := false
 var t := 0.0
+# ce qui change d'un circuit a l'autre
+var kinds := ["clown", "lapin", "visiteur", "ballerine", "hercule"] ## passants
+var poids := [0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 4] ## frequence de chacun
+var tailles := [1.02, 1.0, 1.0, 0.96, 1.14]
+var fluide := [] ## passants mecaniques : ils perdent un fluide au lieu de sang
+var musique := "musique"
+var dossier := "props" ## ou sont ses modeles
+var eclats := ["ÉCRASÉ", "TARTINÉ", "COMPOSTÉ", "APLATI", "SERVI FROID", "EN PURÉE", "ÉPARPILLÉ", "REPASSÉ"]
+var mots := {} ## textes remplaces par ceux du circuit
+var rayures := {"stand_tir": ["blue", "canvas_w"], "stand_sucre": ["pink", "canvas_w"], "stand_chamboule": ["canvas_r", "canvas_w"], "stand_loterie": ["purple", "yellow"]} ## stand eclate : matieres des toiles, des planches et de ce qui roule par terre
+var planches := "planche"
+var teintes := ["dodgem"] ## objets dont la matiere "tint" prend une couleur au hasard
+var vrac := ["pink", "yellow", "green", "blue"]
 
-func height(x: float, z: float) -> float:
+func mot(s: String) -> String: return mots.get(s, s)
+## place de la voiture exposee dans le menu
+func expo() -> Transform3D: return Transform3D(Basis.looking_at(Vector3(-0.86, 0, 0.5)), Vector3(-9.0, height(-9.0, 150.0) + 0.05, 150.0))
+func gift_pos(g: Array) -> Vector3:
+	var p := Vector3(g[0], height(g[0], g[1]), g[1]); if Vector2(p.x - 34, p.z - 34).length() < 2: p.y += 5.5
+	if Vector2(p.x - 92, p.z + 152).length() < 2: p.y = 6.5
+	return p
+## rassemblements propres au circuit : [centre, rayon] ; un troisieme terme (Basis) colle le passant a un mur
+func spots() -> Array:
+	var s := []; for k in 9: s.append([Vector3(-30, 0, -69), 14.0])
+	for k in 5: s.append([Vector3(-155, 0, 60 - k * 6), 4.5])
+	return s
+## direction du haut a cet endroit ; axe et angle du roulis pour la camera
+var haut_axe := Vector3.FORWARD
+var haut_angle := 0.0
+func up_at(_p: Vector3) -> Vector3: return Vector3.UP
+## elan des adversaires avant un saut : rend [cible, vitesse]
+func elan(c: Car, tp: Vector3, vt: float) -> Array:
+	var q := track[c.ti]; var x := c.global_position.x
+	if q.x > 45.0 and q.x < 100.0 and q.z < -130.0: vt = maxf(vt, 30.0); if x < 100.0: tp = Vector3(maxf(x + 14.0, 74.0), c.global_position.y, -149.0)
+	return [tp, vt]
+## une voiture est tombee la ou il ne fallait pas
+func perdue(c: Car) -> bool: return c.global_position.y < -14.0
+## un objet explosif eclate
+func eclate(p: Prop) -> void: explosion(p.global_position + Vector3.UP * 0.4, 9.0 if p.kind == "baril" else 7.5, 1.0, p.by)
+func props() -> Dictionary: return PROPS
+## ou remettre en piste une voiture perdue pres du point i
+func place(i: int) -> int: return i
+
+## y : hauteur de celui qui demande, utile la ou un pont passe au-dessus d'une rue
+func height(x: float, z: float, _y := 0.0) -> float:
 	var u := clampf((x + HALF) * 0.5, 0.0, N - 1.001); var v := clampf((z + HALF) * 0.5, 0.0, N - 1.001)
 	var i := int(v); var j := int(u); var a := u - j; var b := v - i; var k := i * N + j
 	return (H[k] * (1.0 - a) + H[k + 1] * a) * (1.0 - b) + (H[k + N] * (1.0 - a) + H[k + N + 1] * a) * b
 
-func normal(x: float, z: float) -> Vector3:
+func normal(x: float, z: float, _y := 0.0) -> Vector3:
 	return Vector3(height(x - 1.0, z) - height(x + 1.0, z), 2.0, height(x, z - 1.0) - height(x, z + 1.0)).normalized()
 
 ## 0 asphalte, 1 paves, 2 terre, 3 herbe
@@ -49,7 +92,7 @@ func surface(x: float, z: float) -> int:
 	if c.g > 0.5: return 1
 	return 2 if c.b > 0.5 else 3
 
-func walkable(x: float, z: float) -> bool:
+func walkable(x: float, z: float, _y := 0.0) -> bool:
 	var i := int(floor(z + HALF)); var j := int(floor(x + HALF))
 	return i >= 0 and j >= 0 and i < 440 and j < 440 and walk[i * 440 + j] == 1
 
@@ -159,6 +202,11 @@ func apply_quality() -> void:
 		vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 0 else Viewport.SCREEN_SPACE_AA_DISABLED
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR; vp.scaling_3d_scale = ECHELLE[q]
 
+func _sol() -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = G.shader("ground")
+	for t_ in ["asphalt", "pavers", "dirt", "grass"]: m.set_shader_parameter("t_" + t_, G.tex(t_)); m.set_shader_parameter("n_" + t_, G.tex(t_ + "_n"))
+	m.set_shader_parameter("splat", G.tex("splat")); m.set_shader_parameter("noise", G.tex("noise")); return m
+
 func _ground() -> void:
 	var v := PackedVector3Array(); var nn := PackedVector3Array(); var idx := PackedInt32Array()
 	v.resize(N * N); nn.resize(N * N)
@@ -168,9 +216,7 @@ func _ground() -> void:
 			v[k] = Vector3(x, H[k], z)
 			nn[k] = Vector3(H[k - (1 if j > 0 else 0)] - H[k + (1 if j < N - 1 else 0)], 4.0, H[k - (N if i > 0 else 0)] - H[k + (N if i < N - 1 else 0)]).normalized()
 	# decoupe en 16 dalles pour que la carte graphique n'affiche que l'utile
-	var m := ShaderMaterial.new(); m.shader = G.shader("ground")
-	for t_ in ["asphalt", "pavers", "dirt", "grass"]: m.set_shader_parameter("t_" + t_, G.tex(t_)); m.set_shader_parameter("n_" + t_, G.tex(t_ + "_n"))
-	m.set_shader_parameter("splat", G.tex("splat")); m.set_shader_parameter("noise", G.tex("noise"))
+	var m := _sol()
 	for bi in 4:
 		for bj in 4:
 			var a := []; a.resize(Mesh.ARRAY_MAX); var vv := PackedVector3Array(); var nv := PackedVector3Array(); idx = PackedInt32Array()
@@ -370,7 +416,7 @@ func forget(p: Prop) -> void:
 	var c = p.get_meta("cell", null); if c != null and cells.has(c): cells[c].erase(p)
 
 func _prop(o: Array) -> void:
-	var k: String = o[0]; var P: Array = PROPS[k]; var me: Mesh = G.model("res://assets/props/%s.glb" % k)[k][0]
+	var k: String = o[0]; var P: Array = props()[k]; var me: Mesh = G.model("res://assets/%s/%s.glb" % [dossier, k])[k][0]; var lampe: bool = k.begins_with("lamp")
 	var b := Prop.new(); b.kind = k; b.world = self; b.mass = P[0]; b.boom = P[2]; b.freeze = true; b.collision_layer = 2; b.collision_mask = 1 | 2 | 4; b.can_sleep = true; b.angular_damp = 0.25
 	var floor_y := height(o[1], o[2]); if k == "dodgem" and Vector2(o[1] - 22, o[2] - 110).abs() < Vector2(13, 8) and absf(o[2] - 110) < 8: floor_y += 0.4
 	b.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(o[3])), Vector3(o[1], floor_y, o[2]))
@@ -382,14 +428,16 @@ func _prop(o: Array) -> void:
 		_:
 			var s := BoxShape3D.new(); s.size = ab.size; c.shape = s
 			if k == "dodgem": s.size.y = 1.0; c.position.y = 0.55
-	b.add_child(c); var mi := _add(me, Transform3D(), b, 260.0 if k == "lampadaire" else 125.0)
-	if k == "dodgem":
+	b.add_child(c); var mi := _add(me, Transform3D(), b, 260.0 if lampe else 125.0)
+	if k in teintes:
 		for s in me.get_surface_count(): if me.surface_get_material(s) == G.mat("tint"): var mm: StandardMaterial3D = G.mat("tint").duplicate(); mm.albedo_color = Color.from_hsv(randf(), 0.9, 0.55); mi.set_surface_override_material(s, mm)
-	if k == "lampadaire": mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # sinon ses globes cachent sa propre lumiere
-	if k == "lampadaire": b.light = _omni(Vector3(0, 4.15, 0), Color(1.0, 0.66, 0.36), 5.5, 17.0, b); b.light.light_specular = 0.5; _ombre(b.light); lamps.append(b)
+	if lampe: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF # sinon ses globes cachent sa propre lumiere
+	if lampe: b.light = _lampe(b); b.light.light_specular = 0.5; _ombre(b.light); lamps.append(b)
 	add_child(b); var ce := _cell(b.position); b.set_meta("cell", ce)
 	if not cells.has(ce): cells[ce] = []
 	cells[ce].append(b)
+
+func _lampe(b: Prop) -> OmniLight3D: return _omni(Vector3(0, 4.15, 0), Color(1.0, 0.66, 0.36), 5.5, 17.0, b)
 
 func _garlands() -> void:
 	# guirlandes d'ampoules tendues entre lampadaires voisins
@@ -455,7 +503,7 @@ func wake_near(p: Vector3, v: Vector3, who: Node, r := 3.4) -> void:
 				if not is_instance_valid(q) or q.awake: continue
 				var w: Vector3 = q.global_position - p; w.y = 0.0; var al := w.dot(d)
 				if al > -1.0 and al < r + sp * 0.05 and (w - d * al).length() < 1.7:
-					if q.kind == "lampadaire" and sp < 7.0: continue
+					if q.kind.begins_with("lamp") and sp < 7.0: continue
 					q.wake(Vector3.ZERO, who)
 
 func smash_stand(d: Dictionary, v: Vector3, who: Node) -> void:
@@ -463,12 +511,12 @@ func smash_stand(d: Dictionary, v: Vector3, who: Node) -> void:
 	d.alive = false; d.body.queue_free(); d.node.queue_free()
 	var X: Transform3D = d.x; G.play("wood", d.pos, 5.0, 0.8); G.play("crash1", d.pos, 1.0, 0.9); fx.dust(d.pos + Vector3.UP, 26, 3.4)
 	fx.sparks(X * Vector3(0, 3.2, -1.5), v * 0.3 + Vector3.UP * 3.0, 40)
-	var stripe: Array = {"stand_tir": ["blue", "canvas_w"], "stand_sucre": ["pink", "canvas_w"], "stand_chamboule": ["canvas_r", "canvas_w"], "stand_loterie": ["purple", "yellow"]}[d.kind]
+	var stripe: Array = rayures[d.kind]
 	for i in 20:
 		var m := BoxMesh.new(); var z := Vector3(randf_range(1.2, 2.8), 0.05, randf_range(0.16, 0.32)); if i % 4 == 0: z = Vector3(randf_range(0.8, 1.5), 0.02, randf_range(0.5, 1.1))
-		m.size = z; m.material = G.mat("planche" if i % 2 else (stripe[(i / 2) % 2])); debris(m, z, X * Vector3(randf_range(-2.8, 2.8), randf_range(0.5, 3.6), randf_range(-1.4, 1.4)), v, 5.0)
+		m.size = z; m.material = G.mat(planches if i % 2 else (stripe[(i / 2) % 2])); debris(m, z, X * Vector3(randf_range(-2.8, 2.8), randf_range(0.5, 3.6), randf_range(-1.4, 1.4)), v, 5.0)
 	for i in 7:
-		var s := SphereMesh.new(); s.radius = 0.16; s.height = 0.36; s.radial_segments = 10; s.rings = 6; s.material = G.mat(["pink", "yellow", "green", "blue"][i % 4]); debris(s, Vector3(0.3, 0.34, 0.3), X * Vector3(randf_range(-2.4, 2.4), 2.4, -1), v, 1.0)
+		var s := SphereMesh.new(); s.radius = 0.16; s.height = 0.36; s.radial_segments = 10; s.rings = 6; s.material = G.mat(vrac[i % 4]); debris(s, Vector3(0.3, 0.34, 0.3), X * Vector3(randf_range(-2.4, 2.4), 2.4, -1), v, 1.0)
 
 func debris(m: Mesh, size: Vector3, p: Vector3, v: Vector3, mass: float) -> void:
 	var b := RigidBody3D.new(); b.mass = mass; b.collision_layer = 8; b.collision_mask = 1; var c := CollisionShape3D.new(); var s := BoxShape3D.new(); s.size = size.max(Vector3.ONE * 0.06); c.shape = s; b.add_child(c); _add(m, Transform3D(), b, 90.0)

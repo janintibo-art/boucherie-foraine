@@ -1,7 +1,7 @@
 class_name Crowd
 extends Node3D
 ## La foule : deplacement, panique, mort, demembrement.
-const KINDS := ["clown", "lapin", "visiteur", "ballerine", "hercule"]
+var kinds: Array = [] ## donnes par le circuit
 const PIV := [Vector3(0, 0.95, 0), Vector3(0, 1.47, 0), Vector3(-0.19, 1.39, 0), Vector3(-0.28, 1.12, 0), Vector3(0.19, 1.39, 0), Vector3(0.28, 1.12, 0), Vector3(-0.095, 0.92, 0), Vector3(-0.105, 0.5, 0), Vector3(0.095, 0.92, 0), Vector3(0.105, 0.5, 0)]
 const BONES := ["torso", "head", "uarmL", "farmL", "uarmR", "farmR", "thighL", "shinL", "thighR", "shinR"]
 const PARENT := [-1, 0, 0, 2, 0, 4, 0, 6, 0, 8]
@@ -28,22 +28,24 @@ var mini_ := 0.0
 var tick := 0
 var spots: Array = []
 var shapes := {}
+var colle: Array = [] ## Basis des passants qui tiennent aux murs du tube antigravite, sinon null
+var spots_pris := {}
 var cam := Vector3.ZERO
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	mats_live = ShaderMaterial.new(); mats_live.shader = G.shader("ped"); mats_live.set_shader_parameter("noise", G.tex("noise"))
+	kinds = world.kinds; mats_live = ShaderMaterial.new(); mats_live.shader = G.shader("ped"); mats_live.set_shader_parameter("noise", G.tex("noise"))
 	mat_part = mats_live.duplicate(); mat_part.set_shader_parameter("part", true)
-	for k in KINDS:
+	for k: String in kinds:
 		var M := G.model("res://assets/peds/%s.glb" % k, false); var pair := []
 		for far in 2:
 			var m := MultiMesh.new(); m.transform_format = MultiMesh.TRANSFORM_3D; m.use_colors = true; m.use_custom_data = true; m.mesh = M[k + ("_far" if far else "")][0]; m.instance_count = 90; m.visible_instance_count = 0
 			var mi := MultiMeshInstance3D.new(); mi.multimesh = m; mi.material_override = mats_live; mi.layers = 2; mi.custom_aabb = AABB(Vector3(-220, -10, -220), Vector3(440, 40, 440)); add_child(mi); pair.append(m)
 			if far: mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		mm.append(pair)
-	for k in KINDS.size() * 2: var b := PackedFloat32Array(); b.resize(90 * 20); buf.append(b)
+	for k in kinds.size() * 2: var b := PackedFloat32Array(); b.resize(90 * 20); buf.append(b)
 	var warm := Node3D.new(); warm.position.y = -60.0; add_child(warm) # prechauffe les morceaux de corps : pas d'accroc au premier choc
-	for k in KINDS:
+	for k: String in kinds:
 		var M := G.model("res://assets/peds/%s.glb" % k, false)
 		for b in BONES: var mi := MeshInstance3D.new(); mi.mesh = M[b][0]; mi.material_override = mat_part; mi.layers = 2; warm.add_child(mi)
 	get_tree().create_timer(3.0).timeout.connect(warm.queue_free)
@@ -51,7 +53,7 @@ func _ready() -> void:
 func start(n_total: int, n_active: int) -> void:
 	total = n_total; active = mini(n_active, n_total); reserve = total - active; killed = 0
 	for a in [px, pz, py, ang, spd, ph, tm, sc, seed_, gore, fear]: a.resize(active)
-	st.resize(active); kd.resize(active); alive.resize(active)
+	st.resize(active); kd.resize(active); alive.resize(active); colle.resize(active); colle.fill(null)
 	# rassemblements : le long du circuit, dans les allees, devant les stands
 	spots.clear()
 	var n := world.track.size()
@@ -60,38 +62,42 @@ func start(n_total: int, n_active: int) -> void:
 	for a in world.L.alleys: for k in 5: spots.append([Vector3(lerpf(a[0], a[2], k / 4.0), 0, lerpf(a[1], a[3], k / 4.0)), a[4]])
 	for p in world.L.plazas: for k in 5: spots.append([Vector3(p[0], 0, p[1]), p[2] * 1.1])
 	for d in world.stands: spots.append([d.x * Vector3(0, 0, -3.8), 2.6])
-	for k in 9: spots.append([Vector3(-30, 0, -69), 14.0])
-	for k in 5: spots.append([Vector3(-155, 0, 60 - k * 6), 4.5])
+	spots.append_array(world.spots())
 	for i in active: _spawn(i, true)
 
 func _spawn(i: int, first := false) -> void:
 	for q in 40:
-		var s: Array = spots[randi() % spots.size()]; var a := randf() * TAU; var r: float = s[1] * sqrt(randf()); var x: float = s[0].x + cos(a) * r; var z: float = s[0].z + sin(a) * r
-		if not world.walkable(x, z): continue
+		var s: Array = spots[randi() % spots.size()]; var a := randf() * TAU; var r: float = s[1] * sqrt(randf()); var x: float = s[0].x + cos(a) * r; var z: float = s[0].z + sin(a) * r; var mur: bool = s.size() > 2
+		if not mur and not world.walkable(x, z, s[0].y): continue
+		if mur and spots_pris.has(s[0]) and alive[spots_pris[s[0]]] == 1 and colle[spots_pris[s[0]]] != null: continue # un seul par place au mur
 		var d := Vector2(x - cam.x, z - cam.z).length(); if (not first and d < 60.0) or (first and Vector2(x - game.start_pos.x, z - game.start_pos.z).length() < 15.0): continue
-		px[i] = x; pz[i] = z; break
-	py[i] = world.height(px[i], pz[i]); ang[i] = randf() * TAU; ph[i] = randf() * TAU; tm[i] = randf_range(0.5, 6.0); seed_[i] = randf(); gore[i] = 0.12 + 0.55 * pow(randf(), 2.5); fear[i] = 0.0
-	kd[i] = [0, 0, 0, 1, 1, 2, 2, 2, 3, 3, 4][randi() % 11]; sc[i] = randf_range(0.93, 1.08) * [1.02, 1.0, 1.0, 0.96, 1.14][kd[i]]; st[i] = [REPOS, MARCHE, MARCHE, TITUBE, DANSE][randi() % 5]; spd[i] = _sp(st[i]); alive[i] = 1
+		px[i] = x; pz[i] = z; py[i] = s[0].y if mur else world.height(x, z, s[0].y); colle[i] = s[2] if mur else null; if mur: spots_pris[s[0]] = i
+		break
+	ang[i] = randf() * TAU; ph[i] = randf() * TAU; tm[i] = randf_range(0.5, 6.0); seed_[i] = randf(); gore[i] = 0.12 + 0.55 * pow(randf(), 2.5); fear[i] = 0.0
+	kd[i] = world.poids[randi() % world.poids.size()]; sc[i] = randf_range(0.93, 1.08) * world.tailles[kd[i]]; st[i] = [REPOS, MARCHE, MARCHE, TITUBE, DANSE][randi() % 5]; spd[i] = _sp(st[i]); alive[i] = 1
+	if colle[i] != null: st[i] = DANSE if randf() < 0.6 else REPOS; spd[i] = 0.0
 
 func _sp(s: int) -> float: return [0.0, 1.2, 3.5, 0.0, 0.0, 0.7][s] * randf_range(0.85, 1.2)
 
 func _process(dt: float) -> void:
 	if alive.is_empty(): return
 	var c := get_viewport().get_camera_3d(); if c: cam = c.global_position
-	var cnt := PackedInt32Array(); cnt.resize(KINDS.size() * 2)
+	var cnt := PackedInt32Array(); cnt.resize(kinds.size() * 2)
 	var bs := 1.0 if mini_ <= 0.0 else 0.45
 	for i in active:
 		if alive[i] == 0: continue
 		var s := st[i]; var v := spd[i]; var a := ang[i]; var sn := sin(a); var cs := cos(a)
 		if v > 0.0:
 			var nx := px[i] - sn * v * dt; var nz := pz[i] - cs * v * dt
-			if world.walkable(nx - sn * 0.5, nz - cs * 0.5): px[i] = nx; pz[i] = nz; py[i] = world.height(nx, nz)
+			if world.walkable(nx - sn * 0.5, nz - cs * 0.5, py[i]): px[i] = nx; pz[i] = nz; py[i] = world.height(nx, nz, py[i])
 			else: ang[i] = a + 1.7 + randf() * 1.6
 		ph[i] += dt * (v * 2.9 if s == MARCHE or s == TITUBE else (v * 2.3 if s == FUITE else (6.5 if s == DANSE else 3.0)))
 		var dx := px[i] - cam.x; var dz := pz[i] - cam.z; var far := 1 if dx * dx + dz * dz > 1100.0 else 0
 		var id := kd[i] * 2 + far; var k := cnt[id]; if k >= 90: continue
 		cnt[id] = k + 1; var b: PackedFloat32Array = buf[id]; var o := k * 20; var z := sc[i] * bs
 		b[o] = cs * z; b[o + 1] = 0.0; b[o + 2] = sn * z; b[o + 3] = px[i]; b[o + 4] = 0.0; b[o + 5] = z; b[o + 6] = 0.0; b[o + 7] = py[i]; b[o + 8] = -sn * z; b[o + 9] = 0.0; b[o + 10] = cs * z; b[o + 11] = pz[i]
+		if colle[i] != null: # tete en bas ou de cote : orientation complete
+			var C: Basis = colle[i]; for q in 3: b[o + q * 4] = C.x[q] * z; b[o + q * 4 + 1] = C.y[q] * z; b[o + q * 4 + 2] = C.z[q] * z
 		var t := 0.72 + 0.28 * seed_[i]; b[o + 12] = t; b[o + 13] = t * (0.86 + 0.14 * fmod(seed_[i] * 7.0, 1.0)); b[o + 14] = t * (0.80 + 0.2 * fmod(seed_[i] * 13.0, 1.0)); b[o + 15] = 1.0
 		b[o + 16] = fmod(ph[i], 1256.637); b[o + 17] = float(s); b[o + 18] = seed_[i]; b[o + 19] = gore[i]; buf[id] = b
 	for id in cnt.size():
@@ -117,10 +123,10 @@ func _physics_process(dt: float) -> void:
 			var dx := px[i] - P.x; if dx > R or dx < -R: continue
 			var dz := pz[i] - P.z; if dx * dx + dz * dz > R2: continue
 			if not got: inv = car.global_transform.affine_inverse(); got = true
-			var l := inv * Vector3(px[i], py[i] + 0.8, pz[i]); var pad: float = q[2] * dt * 0.9
+			var l := inv * (Vector3(px[i], py[i] + 0.8, pz[i]) if colle[i] == null else Vector3(px[i], py[i], pz[i]) + (colle[i] as Basis).y * 0.8); var pad: float = q[2] * dt * 0.9
 			if absf(l.x) < q[3].x + 0.30 and l.z > -q[3].z - 0.55 - pad and l.z < q[3].z + 0.3 and l.y > -0.9 and l.y < car.info.cab[6] + 0.7:
 				if q[2] > 2.6: kill(i, car, q[1], l)
-				else: # bouscule
+				elif colle[i] == null: # bouscule
 					var out := car.global_basis * Vector3(signf(l.x), 0, 0); px[i] += out.x * 0.12; pz[i] += out.z * 0.12; st[i] = FUITE; spd[i] = 4.5; ang[i] = atan2(-out.x, -out.z); fear[i] = 3.0
 	# decisions, une partie de la foule a chaque pas
 	for i in range(tick % 8, active, 8):
@@ -132,6 +138,7 @@ func _physics_process(dt: float) -> void:
 			if tm[i] <= 0.0: kill(i, game.player, Vector3(0, 4, 0), Vector3.ZERO, "ÉLECTROCUTÉ", true)
 			continue
 		if trance > 0.0: st[i] = DANSE; spd[i] = 0.0; continue
+		if colle[i] != null: continue
 		var danger := -1.0; var dir := Vector2.ZERO
 		for q in Pv:
 			if q[2] < 5.0: continue
@@ -182,11 +189,13 @@ func blast(p: Vector3, r: float, who: Car) -> int:
 
 func kill(i: int, car: Car, v: Vector3, l: Vector3, how := "", charred := false) -> void:
 	if alive[i] == 0: return
-	alive[i] = 0; killed += 1; var P := Vector3(px[i], py[i], pz[i]); var sp := v.length(); var k := clampf(sp / 24.0, 0.45, 1.5)
-	fx.blood(P + Vector3.UP * 1.0, v * 0.85 + Vector3.UP * 1.5, k); fx.splash(P + Vector3.UP * 0.8, v, clampf(0.75 + sp * 0.016, 0.75, 1.5))
-	G.play("splat%d" % (randi() % 4), P, clampf(-2.0 + sp * 0.16, -2.0, 5.0), randf_range(0.85, 1.2), 0.02)
+	alive[i] = 0; killed += 1; var P := Vector3(px[i], py[i], pz[i]); var sp := v.length(); var k := clampf(sp / 24.0, 0.45, 1.5); var U := Vector3.UP if colle[i] == null else (colle[i] as Basis).y; var robot: bool = kinds[kd[i]] in world.fluide
+	if robot: fx.fluide(P + U, v * 0.85 + Vector3.UP * 1.5, k)
+	else: fx.blood(P + U, v * 0.85 + Vector3.UP * 1.5, k)
+	fx.splash(P + U * 0.8, v, clampf(0.75 + sp * 0.016, 0.75, 1.5), robot, U)
+	G.play("splat%d" % (randi() % 4) if not robot else "androide", P, clampf(-2.0 + sp * 0.16, -2.0, 5.0), randf_range(0.85, 1.2), 0.02)
 	if randf() < 0.3: G.play("scream%d" % (randi() % 6), P, 1.0, randf_range(0.9, 1.3), 0.25)
-	if car and how == "": car.bloody(clampf(k, 0.5, 1.4)); car.linear_velocity *= 1.0 - clampf(38.0 / car.mass, 0.0, 0.04)
+	if car and how == "": car.bloody(clampf(k, 0.5, 1.4) * (0.15 if robot else 1.0)); car.linear_velocity *= 1.0 - clampf(38.0 / car.mass, 0.0, 0.04)
 	if G.cfg.gore > 0 or true: _ragdoll(i, P, v, sp, l, car, charred)
 	if game: game.on_kill(car, P, sp, how, l)
 
@@ -199,7 +208,7 @@ func _shape(b: int, ab: AABB) -> Shape3D:
 	shapes[key] = s; return s
 
 func _ragdoll(i: int, P: Vector3, v: Vector3, sp: float, l: Vector3, car: Car, charred: bool) -> void:
-	var M := G.model("res://assets/peds/%s.glb" % KINDS[kd[i]], false); var X := Transform3D(Basis(Vector3.UP, ang[i]), P + Vector3.UP * 0.05); var z := sc[i]
+	var M := G.model("res://assets/peds/%s.glb" % kinds[kd[i]], false); var X := Transform3D(Basis(Vector3.UP, ang[i]) if colle[i] == null else colle[i], P + (Vector3.UP if colle[i] == null else (colle[i] as Basis).y) * 0.05); var z := sc[i]
 	var soft: bool = G.cfg.gore < 2; var cut := 0.0 if soft else clampf((sp - 9.0) / 24.0, 0.0, 0.85)
 	var rb := []; var side := Vector3.ZERO
 	if car: side = car.global_basis.x * clampf(l.x, -1, 1) * 2.6
@@ -217,7 +226,7 @@ func _ragdoll(i: int, P: Vector3, v: Vector3, sp: float, l: Vector3, car: Car, c
 			for c in range(1, 10): if PARENT[c] == b: rb[c].linear_velocity += d
 			rb[b].set_meta("saigne", 1.4); continue
 		var j := ConeTwistJoint3D.new(); j.set_param(ConeTwistJoint3D.PARAM_SWING_SPAN, 1.1 if b in [2, 4, 6, 8] else 0.75); j.set_param(ConeTwistJoint3D.PARAM_TWIST_SPAN, 0.5); add_child(j); j.global_transform = X * Transform3D(Basis(Vector3.BACK, PI / 2), PIV[b] * z); j.node_a = rb[PARENT[b]].get_path(); j.node_b = rb[b].get_path(); rb[b].set_meta("joint", j)
-	bodies.append({"rb": rb, "t": 0.0, "p": P, "squash": 0, "drip": 0.0, "frozen": false})
+	bodies.append({"rb": rb, "t": 0.0, "p": P, "squash": 0, "drip": 0.0, "frozen": false, "robot": kinds[kd[i]] in world.fluide})
 	var maxi_ := 16 if not G.vr else 11
 	if bodies.size() > maxi_ + 26: _drop(bodies.pop_front())
 	for q in bodies.size() - maxi_: _freeze(bodies[q])
@@ -236,10 +245,13 @@ func _corpses(Pv: Array) -> void:
 		b.t += 0.0167
 		if b.t < 1.5: # traines de sang en vol
 			for r in b.rb:
-				if r.has_meta("saigne") and randf() < 0.5: fx._em(fx.p_blood, r.global_position, r.linear_velocity * 0.4 + fx._rv(0.7))
+				if r.has_meta("saigne") and randf() < 0.5: fx._em(fx.p_blood if not b.robot else fx.p_fluide, r.global_position, r.linear_velocity * 0.4 + fx._rv(0.7))
 		elif tick % 6 == 0 and b.squash < 3:
 			var c: Vector3 = b.rb[0].global_position
-			if b.squash == 0 and b.t > 2.0 and b.rb[0].linear_velocity.length_squared() < 0.6: b.squash = 1; fx.decal("blood3", Vector3(c.x, world.height(c.x, c.z), c.z), Vector3.UP, 1.7)
+			if b.squash == 0 and b.t > 2.0 and b.rb[0].linear_velocity.length_squared() < 0.6: b.squash = 1; if not b.robot: fx.decal("blood3", Vector3(c.x, world.height(c.x, c.z, c.y), c.z), Vector3.UP, 1.7)
 			for q in Pv:
-				if q[2] > 3.0 and q[0].distance_squared_to(c) < 5.0: b.squash += 1; fx.blood(c, q[1] * 0.5 + Vector3.UP * 2.0, 0.5); G.play("splat%d" % (randi() % 4), c, -3.0, 1.25, 0.08); q[4].bloody(0.3)
+				if q[2] < 3.0 or q[0].distance_squared_to(c) > 5.0: continue
+				b.squash += 1; var w: Vector3 = q[1] * 0.5 + Vector3.UP * 2.0; G.play("splat%d" % (randi() % 4) if not b.robot else "androide", c, -3.0, 1.25, 0.08)
+				if b.robot: fx.fluide(c, w, 0.4)
+				else: fx.blood(c, w, 0.5); q[4].bloody(0.3)
 		if b.t > 24.0: _freeze(b)

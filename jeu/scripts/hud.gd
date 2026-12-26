@@ -7,18 +7,16 @@ var role := "pc"
 var splats: Array = []
 var map_pts := PackedVector2Array()
 var S := 1.0
-const CREAM := Color(1.0, 0.90, 0.72)
-const RED := Color(0.86, 0.05, 0.04)
+var CREAM: Color = G.circuit().clair
+var RED: Color = G.circuit().vif
+var LAB: Color = G.circuit().etiq
 
 func _ready() -> void: mouse_filter = Control.MOUSE_FILTER_IGNORE; set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 func _process(dt: float) -> void:
 	for s in splats: s.a -= dt * (0.25 if s.a > 0.6 else 0.45)
 	splats = splats.filter(func(s): return s.a > 0.0); queue_redraw()
 
-func txt(f: Font, p: Vector2, t: String, z: float, c: Color, al := 0, out := 0.0) -> float:
-	var sz := maxi(4, int(z * S)); var w := f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var q := p - Vector2([0.0, w * 0.5, w][al], 0.0)
-	if out > 0.0: draw_string_outline(f, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(out * S), Color(0.02, 0.0, 0.01, c.a * 0.92))
-	draw_string(f, q, t, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c); return w
+func txt(f: Font, p: Vector2, t: String, z: float, c: Color, al := 0, out := 0.0) -> float: return G.ecrit(self, S, f, p, t, z, c, al, out)
 
 func add_splat(p: Vector3) -> void:
 	if role != "pc" or G.cfg.gore == 0 or not rig or rig.mode == 2: return
@@ -54,10 +52,10 @@ func _wr() -> int: return game.cars.filter(func(c): return c != game.player and 
 func _status() -> void:
 	var g := game; var W := size.x; var x := 44.0 * S
 	for r in [["PIÉTONS", "%d / %d" % [g.kills, g.kills + g.crowd.total - g.crowd.killed], 50], ["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1], 118], ["TOUR", "%d / %d   P%d" % [clampi(g.player.lap, 1, Game.LAPS), Game.LAPS, g.rank], 186]]:
-		var y: float = r[2] * S; _plate(Rect2(x, y - 8 * S, 330 * S, 58 * S)); txt(G.f_ui, Vector2(x + 24 * S, y + 32 * S), r[0], 27, Color(0.95, 0.55, 0.42)); txt(G.f_bold, Vector2(x + 306 * S, y + 36 * S), r[1], 38, CREAM, 2)
+		var y: float = r[2] * S; _plate(Rect2(x, y - 8 * S, 330 * S, 58 * S)); txt(G.f_ui, Vector2(x + 24 * S, y + 32 * S), r[0], 27, LAB); txt(G.f_bold, Vector2(x + 306 * S, y + 36 * S), r[1], 38, CREAM, 2)
 	var low := g.clock < 15.0 and g.running; var pul := 1.0 + (0.10 * absf(sin(g.time * 7.0)) if low else 0.0)
 	_plate(Rect2(W / 2 - 150 * S, 26 * S, 300 * S, 104 * S), 0.6); txt(G.f_title, Vector2(W / 2, 112 * S), _time(ceilf(g.clock)), 92 * pul, Color(1.0, 0.12, 0.08) if low else CREAM, 1, 6)
-	_plate(Rect2(W - 390 * S, 42 * S, 346 * S, 66 * S)); txt(G.f_bold, Vector2(W - 66 * S, 91 * S), _fmt(g.credits), 48, Color(1.0, 0.80, 0.25), 2); txt(G.f_ui, Vector2(W - 366 * S, 86 * S), "CRÉDITS", 27, Color(0.95, 0.55, 0.42))
+	_plate(Rect2(W - 390 * S, 42 * S, 346 * S, 66 * S)); txt(G.f_bold, Vector2(W - 66 * S, 91 * S), _fmt(g.credits), 48, Color(1.0, 0.80, 0.25), 2); txt(G.f_ui, Vector2(W - 366 * S, 86 * S), "CRÉDITS", 27, LAB)
 	var y := 128.0 * S
 	for e in _effects(): var c: Color = e[2]; txt(G.f_bold, Vector2(W - 60 * S, y + 30 * S), "%s  %d" % [e[0], ceil(e[1])], 32, c, 2, 5); y += 40 * S
 
@@ -69,9 +67,9 @@ func _effects() -> Array:
 func _gauge() -> void:
 	var c := Vector2(size.x - 210 * S, size.y - 190 * S); var p := game.player; var r := 150.0 * S
 	draw_circle(c, r * 1.08, Color(0.03, 0.01, 0.02, 0.58)); var a0 := PI * 0.75; var sw := PI * 1.5; var f := clampf(p.rpm / 7000.0, 0, 1)
-	draw_arc(c, r, a0, a0 + sw, 64, Color(0.25, 0.12, 0.12, 0.9), 12 * S, true); draw_arc(c, r, a0, a0 + sw * f, 64, Color(1.0, 0.75 - f * 0.65, 0.12), 12 * S, true); draw_arc(c, r, a0 + sw * 0.86, a0 + sw, 20, Color(1, 0.05, 0.03, 0.8), 5 * S, true)
+	draw_arc(c, r, a0, a0 + sw, 64, Color(0.25, 0.12, 0.12, 0.9), 12 * S, true); draw_arc(c, r, a0, a0 + sw * f, 64, Color(1.0, 0.75 - f * 0.65, 0.12) if G.cfg.circuit == 0 else Color.from_hsv(lerpf(0.52, 0.95, f), 0.88, 1.0), 12 * S, true); draw_arc(c, r, a0 + sw * 0.86, a0 + sw, 20, Color(1, 0.05, 0.03, 0.8), 5 * S, true)
 	for i in 8: var a := a0 + sw * i / 7.0; var d := Vector2(cos(a), sin(a)); draw_line(c + d * r * 0.80, c + d * r * 0.90, CREAM, 3 * S, true)
-	txt(G.f_bold, c + Vector2(0, 28 * S), str(int(absf(p.speed) * 3.6)), 104, CREAM, 1); txt(G.f_ui, c + Vector2(0, 62 * S), "KM/H", 28, Color(0.95, 0.55, 0.42), 1); txt(G.f_bold, c + Vector2(0, 122 * S), "R" if p.speed < -1.0 else str(p.gear), 50, Color(1, 0.8, 0.3), 1)
+	txt(G.f_bold, c + Vector2(0, 28 * S), str(int(absf(p.speed) * 3.6)), 104, CREAM, 1); txt(G.f_ui, c + Vector2(0, 62 * S), "KM/H", 28, LAB, 1); txt(G.f_bold, c + Vector2(0, 122 * S), "R" if p.speed < -1.0 else str(p.gear), 50, Color(1, 0.8, 0.3), 1)
 	var b := Vector2(size.x - 760 * S, size.y - 92 * S)
 	for e in [["NITRO", (100.0 if p.free_nitro > 0 else p.nitro), Color(0.15, 0.65, 1.0), 0.0], ["TÔLE", p.health, Color(1.0 - p.health * 0.0085, 0.12 + p.health * 0.007, 0.10), 40.0]]:
 		var y: float = b.y + e[3] * S; txt(G.f_ui, Vector2(b.x + 62 * S, y + 21 * S), e[0], 26, CREAM, 2, 4); draw_rect(Rect2(b.x + 74 * S, y, 270 * S, 24 * S), Color(0.03, 0.01, 0.02, 0.65)); draw_rect(Rect2(b.x + 78 * S, y + 4 * S, 262 * S * e[1] * 0.01, 16 * S), e[2])
@@ -128,7 +126,7 @@ func _tab() -> void:
 	var g := game; _map(Vector2(150, 150) * S, 118 * S); var x := 300.0 * S; var low := g.clock < 15.0
 	txt(G.f_title, Vector2(size.x - 24 * S, 122 * S), _time(ceilf(g.clock)), 128, Color(1, 0.12, 0.08) if low else CREAM, 2); txt(G.f_ui, Vector2(x, 60 * S), "TOUR %d/%d" % [clampi(g.player.lap, 1, Game.LAPS), Game.LAPS], 48, Color(0.5, 0.9, 1)); txt(G.f_ui, Vector2(x, 112 * S), "POSITION %d" % g.rank, 40, CREAM)
 	var y := 196.0 * S
-	for r in [["PIÉTONS", "%d / %d" % [g.kills, g.kills + g.crowd.total - g.crowd.killed]], ["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1]], ["CRÉDITS", _fmt(g.credits)]]: txt(G.f_ui, Vector2(x, y), r[0], 42, Color(0.95, 0.55, 0.42)); txt(G.f_bold, Vector2(size.x - 24 * S, y), r[1], 54, CREAM, 2); y += 58 * S
+	for r in [["PIÉTONS", "%d / %d" % [g.kills, g.kills + g.crowd.total - g.crowd.killed]], ["ÉPAVES", "%d / %d" % [_wr(), g.cars.size() - 1]], ["CRÉDITS", _fmt(g.credits)]]: txt(G.f_ui, Vector2(x, y), r[0], 42, LAB); txt(G.f_bold, Vector2(size.x - 24 * S, y), r[1], 54, CREAM, 2); y += 58 * S
 	for e in [["NITRO", (100.0 if g.player.free_nitro > 0 else g.player.nitro), Color(0.15, 0.65, 1.0), 385.0], ["TÔLE", g.player.health, Color(1.0 - g.player.health * 0.0085, 0.12 + g.player.health * 0.007, 0.10), 435.0]]: txt(G.f_ui, Vector2(30 * S, (e[3] + 30) * S), e[0], 36, CREAM); draw_rect(Rect2(140 * S, e[3] * S, size.x - 170 * S, 34 * S), Color(0.10, 0.05, 0.06)); draw_rect(Rect2(140 * S, e[3] * S, (size.x - 170 * S) * e[1] * 0.01, 34 * S), e[2])
 	var fx := _effects(); if fx.size() > 0: txt(G.f_bold, Vector2(size.x / 2, 530 * S), "%s  %d" % [fx[0][0], ceil(fx[0][1])], 44, fx[0][2], 1)
 	elif g.player.health < 70.0: txt(G.f_ui, Vector2(size.x / 2, 528 * S), "B : RÉPARER (%d)" % g.repair_cost(), 40, Color(1, 0.75, 0.3), 1)
@@ -137,6 +135,6 @@ func _end() -> void:
 	var r: Dictionary = game.result; var X := size.x / 2; var k := clampf(r.t * 1.5, 0, 1); if role == "pc": draw_rect(Rect2(Vector2.ZERO, size), Color(0.04, 0.0, 0.01, 0.62 * k))
 	var y := size.y * (0.24 if role == "pc" else 0.26); txt(G.f_title, Vector2(X, y), r.title, 128 if role == "pc" else 78, (Color(1, 0.78, 0.2) if r.win else RED), 1, 12); if role != "pc": txt(G.f_bold, Vector2(X, y + 70 * S), "%s CRÉDITS   A : REJOUER   MENU : QUITTER" % _fmt(game.earned), 34, CREAM, 1, 6); return
 	txt(G.f_sign, Vector2(X, y + 66 * S), r.sub, 34, CREAM, 1, 6); y += 170 * S
-	for q in [["Piétons écrasés", "%d / %d" % [game.kills, game.crowd.total]], ["Adversaires à la casse", str(game.wrecks)], ["Meilleur enchaînement", "x%d" % game.best_combo], ["Prime de victoire", _fmt(r.bonus)], ["Crédits gagnés", _fmt(game.earned)]]: _plate(Rect2(X - 380 * S, y - 40 * S, 760 * S, 56 * S)); txt(G.f_ui, Vector2(X - 340 * S, y), q[0], 36, Color(0.95, 0.6, 0.45)); txt(G.f_bold, Vector2(X + 340 * S, y), q[1], 42, CREAM, 2); y += 70 * S
+	for q in [["Piétons écrasés", "%d / %d" % [game.kills, game.crowd.total]], ["Adversaires à la casse", str(game.wrecks)], ["Meilleur enchaînement", "x%d" % game.best_combo], ["Prime de victoire", _fmt(r.bonus)], ["Crédits gagnés", _fmt(game.earned)]]: _plate(Rect2(X - 380 * S, y - 40 * S, 760 * S, 56 * S)); txt(G.f_ui, Vector2(X - 340 * S, y), q[0], 36, LAB); txt(G.f_bold, Vector2(X + 340 * S, y), q[1], 42, CREAM, 2); y += 70 * S
 	if r.rec: txt(G.f_title, Vector2(X, y + 30 * S), "NOUVEAU RECORD !", 60, Color(1, 0.8, 0.2), 1, 8)
 	txt(G.f_bold, Vector2(X, size.y * 0.92), "ENTRÉE : REJOUER        ÉCHAP : MENU", 38, CREAM, 1, 6)

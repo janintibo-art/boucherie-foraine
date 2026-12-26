@@ -1,6 +1,6 @@
 extends Node
 ## Reglages, commandes, sons, matieres et ressources partagees.
-const VERSION := "v2" ## affichee au menu et reprise par GitHub pour nommer la version publiee
+const VERSION := "v3" ## affichee au menu et reprise par GitHub pour nommer la version publiee
 const SAVE := "user://boucherie.cfg"
 const CARS := ["faucheuse", "corbillard", "glacier", "tamponneuse", "barbapapa", "bolide"]
 const SPECS := {
@@ -15,12 +15,19 @@ const UPS := [["blindage", "BLINDAGE", "Encaisse mieux les chocs"], ["moteur", "
 var vr := false
 var sans_casque := false
 var demo := {}
-var cfg := {"voiture": 0, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "qualite": 2, "musique": 7, "effets": 9, "gore": 2, "difficulte": 1, "secousses": 1, "plein_ecran": 1, "vignette": 1, "horizon": 1, "meilleur": 0}
+var cfg := {"voiture": 0, "banque": 0, "blindage": 0, "moteur": 0, "pneus": 0, "qualite": 2, "musique": 7, "effets": 9, "gore": 2, "difficulte": 1, "secousses": 1, "plein_ecran": 1, "vignette": 1, "horizon": 1, "meilleur": 0, "meilleur1": 0, "circuit": 0}
+## les circuits au choix : noms, phrases, couleurs du menu et de l'affichage de course
+const CIRCUITS := [
+	{"nom": "FÊTE FORAINE", "titre": ["BOUCHERIE", "FORAINE"], "txt": "La nuit, la brume, la grande roue, et des clowns sous les roues.", "charge": ["On ouvre les grilles", "On réveille les clowns", "Entrez, entrez"], "clair": Color(1.0, 0.90, 0.72), "vif": Color(0.86, 0.05, 0.04), "etiq": Color(0.95, 0.58, 0.43), "or": Color(1.0, 0.80, 0.30), "fond": Color(0.025, 0.006, 0.018), "barre": Color(0.62, 0.02, 0.03)},
+	{"nom": "NÉO-BOUCHERIE", "titre": ["NÉO", "BOUCHERIE"], "txt": "Pluie acide, tube la tête en bas, et un robot boucher en plein sur la route.", "charge": ["On allume les néons", "On branche les androïdes", "Bienvenue en ville"], "clair": Color(0.78, 0.97, 1.0), "vif": Color(1.0, 0.08, 0.42), "etiq": Color(0.30, 0.86, 1.0), "or": Color(1.0, 0.86, 0.20), "fond": Color(0.010, 0.008, 0.040), "barre": Color(0.66, 0.02, 0.32)}]
+func circuit() -> Dictionary: return CIRCUITS[cfg.circuit]
+func record_cle() -> String: return "meilleur" if cfg.circuit == 0 else "meilleur1"
 var car_info := {}
 var f_title: FontFile
 var f_sign: FontFile
 var f_ui: FontFile
 var f_bold: FontFile
+var f_neo: FontFile ## enseignes et titres de Neo-Boucherie
 var _tex := {}
 var _snd := {}
 var _mat := {}
@@ -43,10 +50,12 @@ func _ready() -> void:
 	var c := ConfigFile.new()
 	if demo.is_empty() and c.load(SAVE) == OK:
 		for k in cfg: cfg[k] = c.get_value("jeu", _ck(k), cfg[k])
+	cfg.circuit = clampi(int(demo.get("circuit", cfg.circuit)), 0, CIRCUITS.size() - 1)
 	f_title = load("res://assets/fonts/Creepster-Regular.ttf")
 	f_sign = load("res://assets/fonts/Rye-Regular.ttf")
 	f_ui = load("res://assets/fonts/BarlowCondensed-SemiBold.ttf")
 	f_bold = load("res://assets/fonts/BarlowCondensed-Bold.ttf")
+	f_neo = load("res://assets/fonts/Audiowide-Regular.ttf")
 	car_info = JSON.parse_string(FileAccess.get_file_as_string("res://assets/cars/cars.json"))
 	_buses(); _inputs()
 	for i in 28:
@@ -58,6 +67,15 @@ func _ready() -> void:
 
 ## dossier du jeu (a cote du .exe) s'il accepte l'ecriture, sinon le dossier personnel
 var _dos := ""
+func ecrit(ci: CanvasItem, S: float, f: Font, p: Vector2, s: String, z: float, c: Color, al := 0, out := 0.0) -> float: ## texte des menus et de la course ; les grandes lettres deviennent des neons dans la ville
+	var neo: bool = cfg.circuit == 1 and (f == f_title or f == f_sign); if neo: z *= 0.64 if f == f_title else 0.84; f = f_neo
+	var sz := maxi(4, int(z * S)); var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz).x; var q := p - Vector2([0.0, w * 0.5, w][al], 0.0)
+	if neo and sz > 26:
+		for k in [[0.42, 0.07], [0.27, 0.11], [0.15, 0.20]]: ci.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(sz * k[0]), Color(c.r, c.g, c.b, c.a * k[1]))
+		out = maxf(1.0, out * 0.45)
+	if out > 0.0: ci.draw_string_outline(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, int(out * S), Color(0.02, 0.0, 0.01, c.a * 0.92))
+	ci.draw_string(f, q, s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c.lerp(Color(1, 1, 1, c.a), 0.28) if neo and sz > 26 else c); return w
+
 func dossier() -> String:
 	if _dos != "": return _dos
 	_dos = OS.get_executable_path().get_base_dir() if not OS.has_feature("editor") else OS.get_user_data_dir()
@@ -199,6 +217,27 @@ func mat(n: String) -> Material:
 		"paille": m = std(Color(0.60, 0.44, 0.15), 0.95, 0.0, true, 1.6)
 		"peluche": m = std(Color(0.38, 0.20, 0.09), 1.0, 0.0, true, 1.2); m.rim_enabled = true; m.rim = 0.5
 		"visage": m = std(Color(0.86, 0.82, 0.74), 0.42, 0.0, true, 0.13)
+		"led_b": m = neon(Color(0.78, 0.90, 1.0), 4.6, 0.0, 0.0)
+		"led_c": m = neon(Color(0.02, 0.80, 1.0), 4.6, 0.0, 0.10)
+		"led_m": m = neon(Color(1.0, 0.03, 0.42), 4.6, 0.0, 0.10)
+		"led_j": m = neon(Color(1.0, 0.72, 0.05), 4.2, 0.0, 0.0)
+		"led_v": m = neon(Color(0.10, 1.0, 0.25), 4.2, 0.0, 0.08)
+		"led_r": m = neon(Color(1.0, 0.02, 0.02), 5.0, 0.0, 0.0)
+		"led_o": m = neon(Color(1.0, 0.36, 0.05), 4.4, 0.0, 0.0)
+		"led_u": m = neon(Color(0.48, 0.10, 1.0), 4.8, 0.0, 0.0)
+		"acier": m = std(Color(0.20, 0.21, 0.24), 0.30, 0.80)
+		"panneau": m = std(Color(0.34, 0.36, 0.40), 0.32, 0.25)
+		"plast": m = std(Color(0.030, 0.030, 0.036), 0.28, 0.0)
+		"beton": m = std(Color(0.16, 0.16, 0.18), 0.55, 0.0, true, 0.16)
+		"danger", "jaune": m = std(Color(0.78, 0.46, 0.02), 0.34, 0.1)
+		"tole": m = std(Color(0.55, 0.56, 0.60), 0.5, 0.7, true, 0.5); m.albedo_texture = tex("tole"); m.normal_enabled = true; m.normal_texture = tex("tole_n")
+		"tissu_r", "tissu_n": m = std(Color(0.50, 0.02, 0.04) if n == "tissu_r" else Color(0.03, 0.03, 0.05), 0.85, 0.0, true, 0.9); m.cull_mode = BaseMaterial3D.CULL_DISABLED; m.backlight_enabled = true; m.backlight = Color(0.35, 0.02, 0.02) if n == "tissu_r" else Color(0.05, 0.05, 0.10)
+		"peau": m = std(Color(0.66, 0.40, 0.30), 0.42, 0.0, false)
+		"cervelle": m = std(Color(0.70, 0.30, 0.32), 0.22, 0.0, false)
+		"papier": m = std(Color(0.42, 0.28, 0.16), 0.9)
+		"ecran_d": m = ShaderMaterial.new(); m.shader = shader("ecran_d")
+		"holo": m = ShaderMaterial.new(); m.shader = shader("holo")
+		"trafic": m = ShaderMaterial.new(); m.shader = shader("trafic")
 		"levre": m = std(Color(0.66, 0.01, 0.015), 0.16, 0.0, false); m.clearcoat_enabled = true
 		"cheveux": m = std(Color(0.03, 0.44, 0.09), 0.9, 0.0, true, 0.6)
 		"zombie": m = std(Color(0.34, 0.46, 0.25), 0.55, 0.0, true, 0.7)

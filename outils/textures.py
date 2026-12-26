@@ -49,19 +49,26 @@ for i in range(900): a,b=r.random(2)*N; t=r.random()*6.28; L=r.uniform(20,260); 
 ru=np.clip(fbm(N,26,1.25)*.35+fbm(N,27,.7)*.18+.42,0,1); sv('wear',np.stack([ru,np.asarray(sc)/255.,norm01(fbm(N,28,1.7))],-1)); sv('wear_n',nrm(fbm(N,29,.8)*.25,1.2))
 # --- sang : 4 eclaboussures 512 (atlas 2x2) + trainee
 def splat(n,seed,big=1.0,drops=90,dirv=None):
-    r=rs(seed); y,x=np.mgrid[0:n,0:n]/n*2-1; f=np.zeros((n,n),'f4')
-    def blob(cx,cy,ra): 
-        nonlocal f; s=ra*2.6; i0,i1=[int(np.clip((v+1)/2*n,0,n)) for v in(cy-s,cy+s)]; j0,j1=[int(np.clip((v+1)/2*n,0,n)) for v in(cx-s,cx+s)]
-        if i1>i0 and j1>j0: q=((x[i0:i1,j0:j1]-cx)**2+(y[i0:i1,j0:j1]-cy)**2)/ra**2; f[i0:i1,j0:j1]+=np.clip(1-q/6.7,0,1)**3*1.6
-    for _ in range(int(16*big)): a=r.random()*6.28; q=abs(r.normal())*.13; blob(q*math.cos(a),q*math.sin(a),r.uniform(.09,.20)*big)
-    for _ in range(drops):
-        a=r.normal(dirv,.5) if dirv is not None and r.random()<.7 else r.random()*6.28; q=r.uniform(.2,.88)**.8; ra=r.uniform(.006,.030)*(1.25-q); 
-        k=int(r.integers(1,7))
-        for i in range(k): blob((q-i*ra*1.1)*math.cos(a),(q-i*ra*1.1)*math.sin(a),ra*(1-.12*i))
-    f+=fbm(n,seed+100,1.2)*.05*(f>.05); a=np.clip((f-.42)/.16,0,1); a*=np.clip((1-np.hypot(x,y))/.06,0,1); th=np.clip(f/1.8,0,1); h=gaussian_filter(np.minimum(f,1.6),1.5)
-    c=mix(np.array([.36,.004,.006]),np.array([.10,.0,.002]),th[...,None]); return np.dstack([c,a]),nrm(h,7)
+    """eclaboussure : flaque a lobes, projections fines de toutes longueurs, gouttes etirees ; rouge vif ou le sang est mince, sombre ou il est epais, lisere seche"""
+    r=rs(seed); y,x=np.mgrid[0:n,0:n]/n*2-1; wx,wy,w2=fbm(n,seed+200,2.4),fbm(n,seed+201,2.4),fbm(n,seed+202,1.5); X=x+wx*.026; Y=y+wy*.026; f=np.zeros((n,n),'f4'); fl=np.zeros((n,n),'f4')
+    tir=lambda e: r.normal(dirv,e) if dirv is not None and r.random()<.7 else r.random()*6.28
+    def seg(a,q0,q1,r0,r1): # trait effile qui part du centre
+        nonlocal f; c,s=math.cos(a),math.sin(a); u=X*c+Y*s; v=-X*s+Y*c; t=np.clip((u-q0)/max(q1-q0,1e-4),0,1); d=np.hypot(u-(q0+(q1-q0)*t),v)/(r0+(r1-r0)*t); f=np.maximum(f,np.clip(1.5-d,0,1.5))
+    def lobe(cx,cy,ra): # les lobes se fondent les uns dans les autres
+        nonlocal fl; fl+=np.exp(-((X-cx)**2+(Y-cy)**2)/(ra*ra)*1.1)
+    lobe(0,0,.20*big)
+    for _ in range(int(13*big)): a=tir(.9); q=r.uniform(.08,.30)*big; lobe(q*math.cos(a),q*math.sin(a),r.uniform(.045,.115)*big)
+    f=np.clip(fl*1.55+w2*.05*(fl>.1),0,1.5)
+    for _ in range(int(22+14*big)):
+        a=tir(.55); l=.22*big+r.random()**2.2*.66; w=r.uniform(.0035,.0105); seg(a,.12*big,l,w*2.6,w*.5); b=w*r.uniform(1.3,2.8); seg(a,l,min(.94,l+b*r.uniform(0,3.5)),b,b*.7)
+    for _ in range(drops): a=tir(.5); q=r.uniform(.26,.92); ra=r.uniform(.0035,.020)*(1.3-q)*(1 if r.random()<.85 else 1.7); seg(a,q,min(.95,q+ra*r.uniform(0,4)),ra,ra*r.uniform(.4,1.0))
+    a=np.clip((f-.45)/.10,0,1)*np.clip((1-np.hypot(x,y))/.05,0,1); th=np.clip((f-.5)*.9+w2*.12*(f>.6)+wx*.12*(f>.9),0,1); lis=np.exp(-((f-.56)/.075)**2)
+    c=mix(np.array([.66,.012,.010]),np.array([.46,.003,.007]),np.clip(th*1.7,0,1)[...,None]); c=mix(c,np.array([.32,.001,.005]),np.clip((th-.55)*2.2,0,1)[...,None]*(.75+.12*w2[...,None]).clip(.3,1)); c=c*(1-.42*lis[...,None]); h=gaussian_filter(np.minimum(f,.95)+w2*.03,1.4)
+    return np.dstack([c,a]),nrm(h,7)
 q=[splat(512,40,1.25,70),splat(512,41,.8,150),splat(512,42,1.0,110,.0),splat(512,43,1.6,40)]
 for i,(a,b) in enumerate(q): sv(f'blood{i}',a); sv(f'blood{i}_n',b)
+# fluide d'androide : meme forme, en gris clair teinte par le jeu ; _e = ce qui brille (noir hors de la tache)
+for i,(a,b) in enumerate([splat(512,140,1.3,80),splat(512,141,.9,150)]): c=np.clip(1.15-a[...,0],.3,1); sv(f'fluide{i}',np.dstack([c,c,c,a[...,3]])); sv(f'fluide{i}_n',b); sv(f'fluide{i}_e',np.dstack([(c**1.6*a[...,3])[...,None].repeat(3,-1)]))
 n=512; y,x=np.mgrid[0:n,0:n]/n; s=fbm(n,50,1.1); f=np.fft.rfft2(rs(51).normal(size=(n,n))); f*=np.exp(-(np.fft.fftfreq(n)[:,None]*n/3)**2)*(np.fft.rfftfreq(n)[None]*n+1)**-.3; s=np.fft.irfft2(f,s=(n,n)); s/=s.std(); a=np.clip(.75+s*.35,0,1)*np.clip(np.minimum(x,1-x)/.12,0,1); sv('track',np.dstack([np.ones((n,n,3)),a]))
 # brulure
 n=512; y,x=np.mgrid[0:n,0:n]/n*2-1; ang=np.arctan2(y,x); r_=np.hypot(x,y); ray=gaussian_filter(rs(52).normal(size=720),2,mode='wrap'); ray/=ray.std(); rr=r_-.10*ray[((ang+np.pi)/(2*np.pi)*719).astype(int)]; a=np.clip(1.15-rr*1.45+fbm(n,53,1.2)*.08,0,1)*np.clip((1-r_)/.1,0,1); sv('scorch',np.dstack([np.full((n,n,3),.01),a*.95]))

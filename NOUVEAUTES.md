@@ -1,11 +1,14 @@
-Deuxième version de Boucherie Foraine, pour Windows.
+Troisième version de Boucherie Foraine, pour Windows.
 
-**Nouveau dans cette version**
-- Qualité ULTRA dans les OPTIONS, pour les grosses cartes graphiques : ombres portées des lampadaires, des stands et des phares, reflets et brume plus fins.
-- Flèches lumineuses dans les virages serrés, pour savoir de quel côté ça tourne.
-- Enseignes des stands lisibles, sol moins noir en dehors de la piste, vraies étoiles.
-- Les morts en rafale tiennent sur une seule ligne (« DOMMAGE COLLATÉRAL x5 ») et ne cachent plus les messages.
-- Le compteur de piétons ne compte plus que tes victimes.
+**Nouveau dans cette version : un deuxième circuit, NÉO-BOUCHERIE**
+- Une ville cyberpunk sous la pluie, à choisir dans le menu à la ligne CIRCUIT, sur PC et en VR. La fête foraine est toujours là.
+- Un robot boucher géant abat son couperet en travers de la route. Passe vite, ou freine.
+- Une autoroute suspendue se termine en tube : la gravité te colle aux parois, et tu peux rouler la tête en bas.
+- Un canal d'acide à sauter, un tram qui ne freine pour personne, des plaques turbo, un anneau laser.
+- Cinq nouveaux passants : punk, geisha, cadre à visière, policier, et des androïdes qui se vident de leur fluide.
+- Une musique, douze bruits et des menus au néon rien que pour la ville.
+- Du sang moins noir et des éclaboussures plus vraies, sur les deux circuits.
+- Un record séparé pour chaque circuit.
 
 **Installer** : télécharge le zip ci-dessous, décompresse-le, puis lance `BoucherieForaine.exe` (écran) ou `BoucherieForaineVR.exe` (casque, avec SteamVR, Quest Link ou Virtual Desktop déjà ouvert). Garde les fichiers `.pck` à côté des `.exe`. Les commandes sont dans `LISEZMOI.txt`.
 

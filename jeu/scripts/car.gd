@@ -75,8 +75,13 @@ var _wind: AudioStreamPlayer3D
 var _smoke_t := 0.0
 var _mat_shape: PhysicsMaterial
 var burn := 0.0
+var redresse := 0.0 ## a la sortie du tube, la voiture se remet a l'endroit plus vite
 var vel_prev := Vector3.ZERO
 var half := Vector3.ONE
+var haut := Vector3.UP ## le haut a cet endroit : dans le tube antigravite, il pointe vers le centre
+var roulis := 0.0
+var roulis_axe := Vector3.FORWARD
+var inverse_t := 0.0 ## temps passe la tete en bas
 
 const COL := {
 	"chrome": [Color(0.80, 0.80, 0.83), 1.0, 0.10], "dark": [Color(0.022, 0.022, 0.026), 0.1, 0.50], "metal": [Color(0.36, 0.36, 0.39), 0.95, 0.36], "black": [Color(0.004, 0.004, 0.004), 0.0, 0.9],
@@ -179,6 +184,10 @@ func _sounds() -> void:
 func _physics_process(dt: float) -> void:
 	var X := global_transform; var B := X.basis; var up := B.y; var space := get_world_3d().direct_space_state
 	var v := linear_velocity; speed = v.dot(-B.z); var sp := v.length()
+	haut = world.up_at(X.origin); roulis = world.haut_angle; roulis_axe = world.haut_axe; var colle := haut != Vector3.UP
+	if colle: apply_central_force(-haut * 14.0 * mass)
+	if colle != (gravity_scale == 0.0): gravity_scale = 0.0 if colle else 1.0; if not colle: redresse = 1.6
+	redresse = maxf(0.0, redresse - dt)
 	for k in ["free_nitro", "tank", "soap", "tesla", "ghost"]: if get(k) > 0.0: set(k, maxf(0.0, get(k) - dt))
 	if down or wrecked: gas = 0.0; brake = 0.35; nitro_on = false; steer_in *= 0.9
 	var mx := lerpf(0.62, 0.115, clampf(absf(speed) / 48.0, 0.0, 1.0) ** 0.62)
@@ -242,11 +251,11 @@ func _physics_process(dt: float) -> void:
 		angular_velocity += up * (want - yaw) * (0.10 if not hand else 0.055) * (0.3 if soap > 0.0 else 1.0)
 		apply_central_force(-up * minf(sp * sp * 0.0045, 9.0) * mass)
 	elif grounded == 0:
-		air_time += dt; angular_velocity += up.cross(Vector3.UP) * 1.5 * dt; angular_velocity += (B.x * (brake - gas) * 0.35 - up * steer_in * 0.8 * -1.0) * dt; angular_velocity *= 1.0 - 0.5 * dt
+		air_time += dt; angular_velocity += up.cross(haut) * (1.5 if redresse <= 0.0 and not colle else 9.0) * dt; angular_velocity += (B.x * (brake - gas) * 0.35 - up * steer_in * 0.8 * -1.0) * dt; angular_velocity *= 1.0 - 0.5 * dt
 	if not (down or wrecked):
-		flip_t = flip_t + dt if (up.y < 0.35 and sp < 4.0) else 0.0
+		flip_t = flip_t + dt if (up.dot(haut) < 0.35 and sp < 4.0) else 0.0
 		if flip_t > 1.6: flip_t = 0.0; if game: game.reset_car(self, true)
-	if global_position.y < -14.0 and game: game.reset_car(self, false)
+	if game and world.perdue(self): game.reset_car(self, false)
 	world.wake_near(global_position, v, self, half.z + 1.6); _stands(v, sp)
 	_engine_sound(dt, sp, slipmax, g_in, boost); _effects(dt, sp, boost)
 	_hit_cd -= dt; vel_prev = v
@@ -276,7 +285,7 @@ func _stands(v: Vector3, sp: float) -> void:
 		if absf(l.x) < 3.7 and absf(l.z) < 2.5 and l.y < 3.8:
 			world.smash_stand(d, v, self); linear_velocity *= 0.84
 			_hit = {"dv": 4.0, "p": Vector3(randf_range(-0.6, 0.6), 0.7, -half.z), "d": Vector3(0, 0, 1), "o": null}; _hit_cd = 0.0
-			if is_player: game.award("STAND PULVÉRISÉ", 300, 3.0); game.shake(0.5)
+			if is_player: game.award(world.mot("STAND PULVÉRISÉ"), 300, 3.0); game.shake(0.5)
 
 func _engine_sound(dt: float, sp: float, slip: float, g: float, boost: float) -> void:
 	var tops := [0.0, 0.17, 0.33, 0.52, 0.74, 1.05]; var f := clampf(absf(speed) / vmax, 0.0, 1.04)

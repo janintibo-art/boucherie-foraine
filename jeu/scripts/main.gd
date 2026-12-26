@@ -20,14 +20,14 @@ var _res_t := 0.0
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; get_tree().paused = false; Engine.time_scale = 1.0
 	rig = Rig.new(); add_child(rig)
-	ui = CanvasLayer.new(); add_child(ui); menu = Menu.new(); menu.load_k = 0.0; menu.load_t = "On ouvre les grilles"
+	ui = CanvasLayer.new(); add_child(ui); menu = Menu.new(); menu.load_k = 0.0; menu.load_t = G.circuit().charge[0]
 	if rig.xr_ok:
 		var a := rig.screen(Vector2i(1000, 1080), 1.35, true, true); a[0].add_child(menu); rig.menu_vp = a[0]; rig.menu_q = a[1]; a[1].position = Vector3(0, 1.5, -2)
 		rig.menu_q.get_parent().remove_child(rig.menu_q); rig.origin.add_child(rig.menu_q)
 	else: ui.add_child(menu)
 	menu.choose.connect(_choose); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await get_tree().process_frame
-	world = World.new(); fx = Fx.new(); fx.world = world; world.fx = fx
+	world = load("res://scripts/ville.gd").new() if G.cfg.circuit == 1 else World.new(); fx = Fx.new(); fx.world = world; world.fx = fx
 	var holder := Node3D.new(); holder.name = "Jeu"; holder.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(holder); holder.add_child(world); holder.add_child(fx)
 	await world.build(_progress)
 	crowd = Crowd.new(); crowd.world = world; crowd.fx = fx; game = Game.new(); game.world = world; game.fx = fx; game.crowd = crowd; game.rig = rig; crowd.game = game; world.game = game; rig.game = game
@@ -37,10 +37,10 @@ func _ready() -> void:
 		for q in [["tab", b[0]], ["msg", c[0]]]: var h := Hud.new(); h.role = q[0]; h.game = game; h.rig = rig; q[1].add_child(h); huds.append(h)
 		b[1].visible = false; b[1].layers = 4; c[1].visible = false
 	hud = Hud.new(); hud.game = game; hud.rig = rig; game.hud = hud; ui.add_child(hud); ui.move_child(hud, 0); hud.visible = not rig.xr_ok
-	await _progress(0.95, "On réveille les clowns")
+	await _progress(0.95, G.circuit().charge[1])
 	game.start_pos = world.track[world.track.size() - 12]; _showcase(); crowd.start(220, 150)
-	await _progress(1.0, "Entrez, entrez"); menu.load_k = -1.0; ready_ = true
-	if G.music.stream == null: G.music.stream = G.snd("musique", true)
+	await _progress(1.0, G.circuit().charge[2]); menu.load_k = -1.0; ready_ = true
+	var mu := G.snd(world.musique, true); if G.music.stream != mu: G.music.stream = mu
 	if not G.music.playing: G.music.play()
 	if auto: auto = false; _play()
 	if G.demo.has("essai"): add_child(load("res://scripts/essai.gd").new())
@@ -48,9 +48,10 @@ func _ready() -> void:
 func _progress(k: float, t: String) -> void: menu.load_k = k; menu.load_t = t; await get_tree().process_frame; await get_tree().process_frame
 
 func _showcase() -> void:
-	var X := Transform3D(Basis.looking_at(Vector3(-0.86, 0, 0.5)), Vector3(-9.0, world.height(-9.0, 150.0) + 0.05, 150.0))
+	var X := world.expo()
 	if show_car: show_car.queue_free()
-	game.cars = []; show_car = Car.new(); show_car.setup(G.CARS[G.cfg.voiture], true, world, fx, null); world.add_child(show_car); show_car.teleport(X); show_car.ghost = 0.0; show_car.locked = true; game.cars = [show_car]; rig.use_car(show_car); rig.show_t = rig.show_t
+	game.cars = []; show_car = Car.new(); show_car.setup(G.CARS[G.cfg.voiture], true, world, fx, null); world.add_child(show_car); show_car.teleport(X); show_car.ghost = 0.0; show_car.locked = true; game.cars = [show_car]; rig.use_car(show_car)
+	if G.cfg.circuit == 1: for q in [[Vector3(-2.6, 2.4, -3.0), Color(1.0, 0.86, 0.74), 4.0], [Vector3(-3.0, 1.6, 2.6), Color(0.45, 0.80, 1.0), 3.0]]: var l := OmniLight3D.new(); l.position = q[0]; l.light_color = q[1]; l.light_energy = q[2]; l.omni_range = 8.0; l.light_specular = 0.6; show_car.add_child(l)
 
 ## mesures.txt : une ligne toutes les 10 s de course (images par seconde, temps de calcul), pour regler le jeu sur la vraie machine
 var _mes := PackedFloat32Array()
@@ -89,6 +90,7 @@ func _choose(a: String) -> void:
 	match a:
 		"jouer": _play()
 		"voiture": _showcase()
+		"circuit": get_tree().reload_current_scene()
 		"reprendre": _pause(false)
 		"replacer": _pause(false); if game.running: _reset()
 		"recentrer": rig.recentre = 0.01

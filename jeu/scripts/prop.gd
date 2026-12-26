@@ -50,5 +50,5 @@ func _integrate_forces(st: PhysicsDirectBodyState3D) -> void:
 func explode() -> void:
 	if dead: return
 	dead = true
-	world.explosion(global_position + Vector3.UP * 0.4, 9.0 if kind == "baril" else 7.5, 1.0, by)
+	world.eclate(self)
 	queue_free()

@@ -28,8 +28,7 @@ static func drive(c: Car, dt: float, g: Node) -> void:
 		var bend := 0.0
 		for k in range(4, 26, 3): bend = maxf(bend, absf(w.tdir[(c.ti + k) % n].cross(w.tdir[(c.ti + k + 6) % n]).y) * (1.0 - k * 0.016))
 		vt = clampf(48.0 - bend * 52.0, 13.0, 48.0) * lerpf(0.74, 1.0, a.skill)
-		var j := (c.ti + 16) % n # elan pour sauter le canal
-		if w.track[c.ti].x > 45.0 and w.track[c.ti].x < 100.0 and w.track[c.ti].z < -130.0: vt = maxf(vt, 30.0); tp = Vector3(maxf(p.x + 14.0, 74.0), p.y, -149.0) if p.x < 100.0 else tp
+		var el := w.elan(c, tp, vt); tp = el[0]; vt = el[1]
 		# elastique : ralentir un peu loin devant, pousser loin derriere
 		var gap: float = c.progress - pl.progress; vt *= clampf(1.0 - gap * 0.0011, 0.82, 1.20)
 	var to := tp - p; to.y = 0.0; var ang := fwd.signed_angle_to(to, Vector3.UP); var sp := c.speed
@@ -46,5 +45,6 @@ static func drive(c: Car, dt: float, g: Node) -> void:
 	else: a.stuck = maxf(0.0, a.stuck - dt * 2.0)
 	if a.stuck > 1.1: a.rev = randf_range(0.8, 1.6); a["rs"] = 1.0 if randf() < 0.5 else -1.0; a["n"] = a.get("n", 0) + 1; a.stuck = 0.0; a.mode = "course"
 	if sp > 9.0: a["n"] = 0
-	a.lost = a.lost + dt if td > 26.0 and a.mode == "course" else 0.0
-	if (a.get("n", 0) >= 4 or a.lost > 9.0) and dp > 22.0: a["n"] = 0; a.lost = 0.0; g.reset_car(c, false)
+	var dessous := w.track[c.ti].y - p.y > 2.6 # tombe du viaduc : la piste passe au-dessus de sa tete
+	a.lost = a.lost + dt * (2.5 if dessous else 1.0) if dessous or (td > 26.0 and a.mode == "course") else 0.0
+	if (a.get("n", 0) >= 4 or a.lost > 9.0) and (dp > 22.0 or c == pl): a["n"] = 0; a.lost = 0.0; g.reset_car(c, false)

@@ -5,7 +5,6 @@ const LAPS := 3
 const GIFTS := [
 	["NITRO À VOLONTÉ", 12, true], ["RÉPARATION EXPRESS", 10, true], ["CHAR D'ASSAUT", 8, true], ["FOULE EN TRANSE", 8, true], ["GROSSES TÊTES", 7, true], ["GÉNÉRATRICE FOLLE", 10, true],
 	["BOMBE À CLOWNS", 9, true], ["+30 SECONDES", 12, true], ["PACTOLE : 2000 CRÉDITS", 9, true], ["PNEUS SAVONNÉS", 6, false], ["RESSORT DANS LE CHÂSSIS", 6, true], ["MINI-PIÉTONS", 6, true]]
-const SPLAT := ["ÉCRASÉ", "TARTINÉ", "COMPOSTÉ", "APLATI", "SERVI FROID", "EN PURÉE", "ÉPARPILLÉ", "REPASSÉ"]
 const COMBO := {2: "DOUBLÉ", 3: "TRIPLÉ", 5: "CARNAGE", 8: "BOUCHERIE", 12: "HÉCATOMBE", 17: "APOCALYPSE FORAINE"}
 var world: World
 var fx: Fx
@@ -62,9 +61,7 @@ func _gifts() -> void:
 	var me: Mesh = G.model("res://assets/props/cadeau.glb").cadeau[0]
 	for g in world.L.gifts:
 		var m := MeshInstance3D.new(); m.mesh = me; m.layers = 2; m.visibility_range_end = 120.0; m.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; add_child(m)
-		var p := Vector3(g[0], world.height(g[0], g[1]), g[1]); if Vector2(p.x - 34, p.z - 34).length() < 2: p.y += 5.5
-		if Vector2(p.x - 92, p.z + 152).length() < 2: p.y = 6.5
-		gifts.append({"p": p, "m": m, "t": 0.0})
+		gifts.append({"p": world.gift_pos(g), "m": m, "t": 0.0})
 
 func _gates() -> void:
 	for k in world.L.checkpoints.size():
@@ -94,20 +91,20 @@ func on_kill(car: Car, p: Vector3, sp: float, how: String, l: Vector3) -> void:
 	elif pl.hand and absf(pl.linear_velocity.dot(pl.global_basis.x)) > 4.0: t = "DÉRAPAGE SANGLANT"; v = 140
 	elif absf(l.x) > pl.half.x * 0.92 and l.z > -pl.half.z * 0.5: t = "COUP DE PORTIÈRE"; v = 100
 	elif sp > 40.0: t = "À PLEINE BALLE"; v = 110
-	else: t = SPLAT[randi() % SPLAT.size()]
+	else: t = world.eclats[randi() % world.eclats.size()]
 	v = int(v * minf(1.0 + (combo - 1) * 0.5, 6.0)); credits += v; earned += v; var s: float = [2.6, 1.7, 1.0][G.cfg.difficulte] * (1.0 if combo < 4 else 0.45); clock += s
 	var der: Dictionary = pops[-1] if pops.size() > 0 else {} # meme mort en rafale : une seule ligne, "x3"
 	if der.get("n", "") == t and der.a < 0.5: der.c += 1; der.v += v; der.a = 0.0; der.k = combo; der.t = "%s x%d +%d" % [t, der.c, der.v]; der.p = der.p.lerp(p + Vector3.UP * 2.0, 0.35)
 	else: pops.append({"p": p + Vector3.UP * 2.0, "t": "%s +%d" % [t, v], "a": 0.0, "k": combo, "n": t, "c": 1, "v": v})
 	if pops.size() > 14: pops.pop_front()
-	if COMBO.has(combo): msg("%s !" % COMBO[combo], Color(1.0, 0.12, 0.08), true); credits += combo * 60; earned += combo * 60; G.play("laugh%d" % (combo % 2), null, -4.0, 1.0, 1.2)
+	if COMBO.has(combo): msg("%s !" % world.mot(COMBO[combo]), Color(1.0, 0.12, 0.08), true); credits += combo * 60; earned += combo * 60; G.play("laugh%d" % (combo % 2), null, -4.0, 1.0, 1.2)
 	if combo in [5, 12] and not G.vr and G.cfg.secousses: _slow = 0.55
 	if hud: hud.add_splat(p + Vector3.UP)
 	shake(clampf(0.10 + sp * 0.006, 0.1, 0.35)); Input.start_joy_vibration(0, 0.6, 0.35, 0.12)
 	if rig and G.vr: rig.haptic(0.5, 0.08)
 	if crowd.killed >= crowd.total: _vide()
 
-func _vide() -> void: finish(true, "PLUS PERSONNE À ÉCRASER", "Le parc est vide. Techniquement, c'est un nettoyage.")
+func _vide() -> void: finish(true, "PLUS PERSONNE À ÉCRASER", world.mot("Le parc est vide. Techniquement, c'est un nettoyage."))
 
 func on_car_hurt(c: Car, d: float, by: Car) -> void:
 	if by == player and c != player: _dmg_acc += d; _dmg_t = 0.45
@@ -126,9 +123,10 @@ func repair_cost() -> int:
 	return int(k)
 
 func reset_car(c: Car, flip: bool) -> void:
-	var i := world.track_index(c.global_position, c.ti); var P := world.track[i]
+	var i := world.track_index(c.global_position, c.ti); if not flip: i = world.place(i)
+	var P := world.track[i]
 	if flip and Vector2(c.global_position.x - P.x, c.global_position.z - P.z).length() < 60.0:
-		P = c.global_position; P.y = maxf(P.y, world.height(P.x, P.z)) + 0.9; var f := -c.global_basis.z; f.y = 0.0; if f.length() < 0.1: f = world.tdir[i]
+		P = c.global_position; P.y = maxf(P.y, world.height(P.x, P.z, P.y)) + 0.9; var f := -c.global_basis.z; f.y = 0.0; if f.length() < 0.1: f = world.tdir[i]
 		c.teleport(Transform3D(Basis.looking_at(f.normalized()), P))
 	else:
 		var s := Vector3.ZERO
@@ -150,7 +148,7 @@ func on_explosion(p: Vector3, r: float, power: float, who, spare) -> void:
 	if player: shake(clampf(1.3 - player.global_position.distance_to(p) / 40.0, 0.0, 1.0))
 
 func give(i: int, c: Car) -> void:
-	var g: Array = GIFTS[i]; msg(g[0], Color(0.35, 1.0, 0.45) if g[2] else Color(1.0, 0.35, 0.2), true); G.play("bonus" if g[2] else "malus", null, -2.0)
+	var g: Array = GIFTS[i]; msg(world.mot(g[0]), Color(0.35, 1.0, 0.45) if g[2] else Color(1.0, 0.35, 0.2), true); G.play("bonus" if g[2] else "malus", null, -2.0)
 	match i:
 		0: c.free_nitro = 14.0; c.nitro = 100.0
 		1: c.repair()
@@ -168,7 +166,7 @@ func give(i: int, c: Car) -> void:
 func finish(win: bool, title: String, sub: String) -> void:
 	if over: return
 	over = true; running = false; var bonus := 5000 if win else 0; earned += bonus
-	var rec: bool = earned > G.cfg.meilleur; G.cfg.meilleur = maxi(earned, G.cfg.meilleur); G.cfg.banque += earned; G.save()
+	var kr := G.record_cle(); var rec: bool = earned > G.cfg[kr]; G.cfg[kr] = maxi(earned, G.cfg[kr]); G.cfg.banque += earned; G.save()
 	result = {"win": win, "title": title, "sub": sub, "bonus": bonus, "rec": rec, "t": 0.0}; G.play("checkpoint" if win else "malus"); G.play("laugh0", null, 0.0, 0.9)
 	player.locked = true
 
@@ -260,7 +258,7 @@ func _gift_logic(dt: float) -> void:
 
 func _ring() -> void:
 	var q := player.global_position + Vector3.UP * 0.6 - world.ring_pos; var s := q.dot(world.ring_dir)
-	if signf(s) != signf(_ring_side) and absf(s) < 3.0 and (q - world.ring_dir * s).length() < 4.2 and _ring_side != 0.0: award("À TRAVERS LE FEU", 1000, 15.0, Color(1.0, 0.5, 0.1)); G.play("feu", null, 2.0); G.play("bonus")
+	if signf(s) != signf(_ring_side) and absf(s) < 3.0 and (q - world.ring_dir * s).length() < 4.2 and _ring_side != 0.0: award(world.mot("À TRAVERS LE FEU"), 1000, 15.0, Color(1.0, 0.5, 0.1)); G.play("feu", null, 2.0); G.play("bonus")
 	_ring_side = s
 
 func _tesla_logic(dt: float) -> void:

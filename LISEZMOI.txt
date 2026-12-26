@@ -1,5 +1,5 @@
-BOUCHERIE FORAINE - version 2
-Course, carnage et barbe à papa, dans une fête foraine maudite, la nuit.
+BOUCHERIE FORAINE - version 3
+Course, carnage et barbe à papa, dans une fête foraine maudite ou dans une ville cyberpunk, la nuit.
 
 LANCER LE JEU
   BoucherieForaine.exe     version PC, écran, clavier, souris ou manette
@@ -11,10 +11,19 @@ SI WINDOWS BLOQUE LE JEU
   Fenêtre bleue « Windows a protégé votre ordinateur » : clique sur Informations complémentaires, puis sur Exécuter quand même. Les .exe ne sont pas signés, c'est tout.
   « Windows ne parvient pas à accéder au périphérique, au chemin d'accès ou au fichier » : Windows vérifie encore le fichier. Attends une minute et réessaie.
 
+DEUX CIRCUITS
+Dans le menu, va sur la ligne CIRCUIT et appuie à gauche ou à droite : le décor change en quelques secondes. Le choix est gardé.
+  FÊTE FORAINE     la grande roue, le chapiteau, la bouche du clown.
+  NÉO-BOUCHERIE    la ville sous la pluie. Pièges à connaître :
+    Le robot boucher : quand sa sirène hurle, une zone rouge s'allume au sol, c'est là que le couperet tombe.
+    Le canal d'acide : prends la rampe vite, sur la plaque turbo.
+    Le tube : la voiture colle aux parois, tu peux rouler au plafond. Reviens au sol avant la sortie.
+    Le tram : il sonne avant de passer et il ne freine pas.
+
 GAGNER, AU CHOIX
   1. Finir les 3 tours du circuit en passant les portes vertes.
   2. Envoyer les 5 adversaires à la casse.
-  3. Vider le parc de tous ses passants.
+  3. Vider le circuit de tous ses passants.
 Le chrono descend sans arrêt. Chaque passant fauché, chaque porte, chaque choc réussi et chaque cascade rend du temps et des crédits.
 Les crédits servent à réparer pendant la course. Tout ce que tu gagnes va aussi en banque pour les améliorations du menu.
 Les paquets violets donnent un cadeau tiré au sort. Certains sont des pièges.
@@ -63,4 +72,4 @@ Le numéro de version est affiché en bas du menu.
 SOURCES
 Le projet Godot 4.7.2 et les scripts Python qui fabriquent voitures, passants, décors, textures et sons sont ici :
 https://github.com/janintibo-art/boucherie-foraine
-Les polices Creepster, Rye et Barlow Condensed sont sous licence libre OFL (texte dans jeu/assets/fonts des sources).
+Les polices Creepster, Rye, Audiowide et Barlow Condensed sont sous licence libre OFL (texte dans jeu/assets/fonts des sources).

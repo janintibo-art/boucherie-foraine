@@ -5,6 +5,7 @@ const POS_VEL := GPUParticles3D.EMIT_FLAG_POSITION | GPUParticles3D.EMIT_FLAG_VE
 var world: World
 var p_spark: GPUParticles3D
 var p_blood: GPUParticles3D
+var p_fluide: GPUParticles3D
 var p_mist: GPUParticles3D
 var p_smoke: GPUParticles3D
 var p_dark: GPUParticles3D
@@ -25,6 +26,8 @@ func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	p_spark = _emitter(900, 0.75, _pm(9.0, 0.6, 1.4, 0.0, [[0, Color(1, 0.85, 0.5)], [0.4, Color(1, 0.42, 0.08)], [1, Color(0.5, 0.05, 0.0, 0.0)]], [[0, 1.0], [1, 0.3]]), _quad(0.020, 0.20, "spark", true, 6.0), true)
 	p_blood = _emitter(2200, 1.4, _pm(12.0, 0.35, 1.5, 0.0, [[0, Color(1, 1, 1)], [1, Color(0.8, 0.8, 0.8)]], [[0, 1.0], [0.8, 0.8], [1, 0.0]]), _quad(0.050, 0.125, "drop", false, 1.0), true)
+	if world and world.fluide: # androides : liquide de refroidissement lumineux
+		p_fluide = _emitter(700, 1.2, _pm(12.0, 0.4, 1.4, 0.0, [[0, Color(0.10, 0.85, 1.0)], [1, Color(0.03, 0.35, 0.8, 0.6)]], [[0, 1.0], [0.8, 0.8], [1, 0.0]]), _quad(0.055, 0.16, "spark", true, 2.6), true)
 	p_mist = _emitter(260, 0.8, _pm(2.0, 0.6, 1.5, 2.0, [[0, Color(0.62, 0.0, 0.012, 0.80)], [1, Color(0.34, 0.0, 0.0, 0.0)]], [[0, 0.35], [0.4, 0.9], [1, 1.25]]), _quad(1.5, 1.5, "smoke", false, 1.0, 2), false)
 	p_smoke = _emitter(420, 1.7, _pm(-1.1, 0.6, 1.4, 1.2, [[0, Color(0.55, 0.53, 0.58, 0.0)], [0.12, Color(0.55, 0.53, 0.58, 0.34)], [1, Color(0.4, 0.38, 0.42, 0.0)]], [[0, 0.3], [1, 1.5]]), _quad(1.5, 1.5, "smoke", false, 1.0, 2), false)
 	p_dark = _emitter(420, 2.4, _pm(-3.2, 0.6, 1.5, 0.9, [[0, Color(0.05, 0.045, 0.045, 0.0)], [0.12, Color(0.05, 0.045, 0.045, 0.72)], [1, Color(0.03, 0.03, 0.03, 0.0)]], [[0, 0.35], [1, 1.9]]), _quad(1.7, 1.7, "smoke", false, 1.0, 2), false)
@@ -58,8 +61,8 @@ func _quad(w: float, h: float, tx: String, add: bool, e: float, frames := 1) -> 
 	var q := QuadMesh.new(); q.size = Vector2(w, h); var m := StandardMaterial3D.new(); m.albedo_texture = G.tex(tx); m.vertex_color_use_as_albedo = true; m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	if frames > 1: m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES; m.particles_anim_h_frames = frames; m.particles_anim_v_frames = frames; m.particles_anim_loop = false; m.billboard_keep_scale = true
-	if add: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(e, e, e); 
-	elif tx == "drop": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.4; m.roughness = 0.15; m.emission_enabled = true; m.emission = Color(0.24, 0.0, 0.004)
+	if add: m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD; m.albedo_color = Color(e, e, e)
+	elif tx == "drop": m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR; m.alpha_scissor_threshold = 0.4; m.roughness = 0.15; m.emission_enabled = true; m.emission = Color(0.24, 0.0, 0.004); m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; m.distance_fade_min_distance = 0.9; m.distance_fade_max_distance = 2.8 # une goutte collee a la camera cacherait la route
 	else: m.roughness = 1.0; m.metallic_specular = 0.0; m.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP; m.proximity_fade_enabled = not G.vr; m.proximity_fade_distance = 0.5; m.backlight_enabled = true; m.backlight = Color(0.4, 0.4, 0.4)
 	q.material = m; return q
 
@@ -97,8 +100,9 @@ func blood(pos: Vector3, v: Vector3, k := 1.0) -> void:
 
 func decal(tex: String, pos: Vector3, nrm: Vector3, size: float, rot := -1.0, stretch := 1.0) -> Decal:
 	var d := decals[di]; di = (di + 1) % decals.size()
-	d.texture_albedo = G.tex(tex); d.texture_normal = G.tex(tex + "_n") if tex.begins_with("blood") else null
+	d.texture_albedo = G.tex(tex); d.texture_normal = G.tex(tex + "_n") if tex.begins_with("blood") or tex.begins_with("fluide") else null; d.texture_emission = null
 	if tex.begins_with("blood"): d.texture_orm = _orm(); d.modulate = Color(1.25, 1.0, 1.0)
+	elif tex.begins_with("fluide"): d.texture_orm = _orm(); d.modulate = Color(0.03, 0.42, 0.62); d.texture_emission = G.tex(tex + "_e"); d.emission_energy = 1.1
 	else: d.texture_orm = null; d.modulate = Color.WHITE
 	d.albedo_mix = 0.97; var a := randf() * TAU if rot < 0.0 else rot
 	var up := nrm.normalized(); var x := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT).normalized(); var z := x.cross(up)
@@ -110,19 +114,27 @@ func _orm() -> Texture2D:
 	if _ormt == null: var i := Image.create(4, 4, false, Image.FORMAT_RGBA8); i.fill(Color(1.0, 0.10, 0.0, 1.0)); _ormt = ImageTexture.create_from_image(i)
 	return _ormt
 
+## un androide se vide : fluide cyan et court-circuit
+func fluide(pos: Vector3, v: Vector3, k := 1.0) -> void:
+	if p_fluide == null: return
+	for i in int(60 * k): _em(p_fluide, pos + _rv(0.16), v * randf_range(0.25, 1.1) + _rv(2.6) + Vector3.UP * randf_range(0.0, 4.5))
+	sparks(pos, v * 0.5, int(30 * k)); flash(pos, Color(0.3, 0.8, 1.0), 5.0, 7.0, 0.18)
+
 ## flaque et projections au sol, sur les murs proches
-func splash(pos: Vector3, v: Vector3, k := 1.0) -> void:
-	if G.cfg.gore == 0: return
-	var gy := world.height(pos.x, pos.z); var n := world.normal(pos.x, pos.z)
+func splash(pos: Vector3, v: Vector3, k := 1.0, robot := false, haut := Vector3.UP) -> void:
+	if G.cfg.gore == 0 and not robot: return
+	var sorte := "blood%d" if not robot else "fluide%d"
+	if haut.y < 0.9: decal(sorte % (randi() % (4 if not robot else 2)), pos - haut * 0.8, haut, randf_range(1.8, 2.8) * k); return # passant colle a un mur
+	var gy := world.height(pos.x, pos.z, pos.y); var n := world.normal(pos.x, pos.z, pos.y)
 	if pos.y - gy < 4.0:
-		decal("blood%d" % [0, 3][randi() % 2], Vector3(pos.x, gy, pos.z), n, randf_range(1.6, 2.5) * k)
+		decal(sorte % ([0, 3][randi() % 2] if not robot else 0), Vector3(pos.x, gy, pos.z), n, randf_range(1.6, 2.5) * k)
 		var f := Vector3(v.x, 0, v.z); var sp := f.length()
 		if sp > 5.0:
 			f /= sp
 			for i in 2:
-				var q := pos + f * randf_range(1.4, 3.0 + sp * 0.12) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)); decal("blood%d" % [1, 2][i % 2], Vector3(q.x, world.height(q.x, q.z), q.z), n, randf_range(1.7, 3.3) * k, atan2(-f.z, f.x), 1.0)
+				var q := pos + f * randf_range(1.4, 3.0 + sp * 0.12) + Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)); decal(sorte % ([1, 2][i % 2] if not robot else 1), Vector3(q.x, world.height(q.x, q.z, pos.y), q.z), n, randf_range(1.7, 3.3) * k, atan2(-f.z, f.x), 1.0)
 			var sq := PhysicsRayQueryParameters3D.create(pos + Vector3.UP * 0.6, pos + Vector3.UP * 1.1 + f * 7.0, 1); var h := get_world_3d().direct_space_state.intersect_ray(sq)
-			if h and absf(h.normal.y) < 0.6: decal("blood%d" % [0, 1][randi() % 2], h.position, h.normal, randf_range(1.8, 3.2) * k)
+			if h and absf(h.normal.y) < 0.6: decal(sorte % [0, 1][randi() % 2], h.position, h.normal, randf_range(1.8, 3.2) * k)
 
 func mark(p: Vector3, d: Vector3, n: Vector3, w: float, len: float, c: Color) -> void:
 	if d.length_squared() < 1e-6: return
@@ -139,8 +151,8 @@ func explosion(p: Vector3, r: float) -> void:
 	for i in 26: var v := _rv(1.0).normalized() * randf_range(1.0, 4.5); v.y = absf(v.y) * 1.6; _em(p_dark, p + v * 0.2, v)
 	for i in 90: var v := _rv(1.0).normalized() * randf_range(6.0, 19.0); v.y = absf(v.y); _em(p_spark, p, v)
 	dust(p, 14, 2.4)
-	var gy := world.height(p.x, p.z)
-	if p.y - gy < 3.0: decal("scorch", Vector3(p.x, gy, p.z), world.normal(p.x, p.z), r * 0.85)
+	var gy := world.height(p.x, p.z, p.y)
+	if p.y - gy < 3.0: decal("scorch", Vector3(p.x, gy, p.z), world.normal(p.x, p.z, p.y), r * 0.85)
 
 func bolt(a: Vector3, b: Vector3) -> void:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES); var n := 9; var pr := a; var side := (b - a).cross(Vector3.UP).normalized()

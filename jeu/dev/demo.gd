@@ -8,7 +8,7 @@ var pr := 0.0
 var maxv := 0.0
 var log_t := 0.0
 func _ready() -> void:
-	process_mode = Node.PROCESS_MODE_ALWAYS
+	process_mode = Node.PROCESS_MODE_ALWAYS; process_priority = 60
 	seed(int(G.demo.get("seed", "4")))
 	if G.demo.has("q"): G.cfg.qualite = int(G.demo.q)
 	G.cfg.voiture = int(G.demo.get("car", "0"))
@@ -31,6 +31,16 @@ func _ready() -> void:
 		if _massed and T < float(G.demo.masse) + 1.8: p.steer_in = 0.0; p.gas = 1.0; p.brake = 0.0; p.hand = false; p.nitro_on = true
 		maxv = maxf(maxv, absf(p.speed)); log_t += 1.0 / 60.0
 		if log_t >= float(G.demo.get("log", "5")): log_t = 0.0; print("t=%.1f v=%.0f km/h pos=%s ti=%d tour=%d cp=%d tole=%.0f tues=%d epaves=%d chrono=%.0f cr=%d adv=%s props=%d" % [T, p.speed * 3.6, p.global_position.snapped(Vector3.ONE * 0.1), p.ti, p.lap, p.cp, p.health, g.kills, g.wrecks, g.clock, g.credits, g.cars.map(func(c): return "%d/%d" % [int(c.health), int(c.speed * 3.6)]), get_tree().get_nodes_in_group("projectile").size()])
+		if G.demo.has("pos") and g.running and not _pose: # --pos=section --arc=metres le long de la paroi --v=vitesse : depart lance n'importe ou
+			_pose = true; var w = main.world; var i := int(G.demo.pos); var ar := float(G.demo.get("arc", "0")); var N: Vector3 = w._secn(i, ar) if "zone_tube" in w else Vector3.UP; var P: Vector3 = (w._sec(i, ar) if "zone_tube" in w else w.track[i]) + N * 0.75
+			p.ti = i; p.teleport(Transform3D(Basis.looking_at(w.tdir[i], N), P)); p.linear_velocity = w.tdir[i] * float(G.demo.get("v", "36")); p.ghost = 0.0
+			if G.demo.has("rob"): w.rob.t = float(G.demo.rob); w.rob.fait = false
+		if _pose and G.demo.has("arc"): p.steer_in = clampf(-p.angular_velocity.dot(p.global_basis.y) * 0.5, -1.0, 1.0); p.gas = 1.0; p.brake = 0.0; p.hand = false
+		if G.demo.has("chocs"):
+			for c in g.cars:
+				var av: float = _sante.get(c, 100.0); if av - c.health > 6.0: var o = c._hit.get("o"); print("   choc %s%s t=%.1f -%.0f pos=%s v=%.0f km/h dv=%.1f contre %s" % ["JOUEUR " if c == p else "", c.kind, T, av - c.health, c.global_position.snapped(Vector3.ONE * 0.1), c.speed * 3.6, c._hit.get("dv", 0.0), ("%s %s" % [o.kind if o is Car else o.name, o.get_class()]) if is_instance_valid(o) else "?"])
+				_sante[c] = c.health
+		if g.running and G.demo.has("blocs"): for c in g.cars: if not c.wrecked and absf(c.speed) < 3.0: print("   bloc %s ti=%d pos=%s v=%.1f mode=%s haut=%s sol=%.1f" % [c.kind, c.ti, c.global_position.snapped(Vector3.ONE * 0.1), c.speed, c.ai.get("mode", "?"), c.global_basis.y.snapped(Vector3.ONE * 0.1), main.world.height(c.global_position.x, c.global_position.z, c.global_position.y)])
 		if G.demo.has("masse") and T > float(G.demo.masse) and not _massed: _mass()
 		if _massed and G.demo.has("dbg2"):
 			var cr: Crowd = main.crowd; var best := 1e9; var bi := -1
@@ -42,16 +52,20 @@ func _ready() -> void:
 		main._pause(true); _low(false); for i in int(G.demo.pause): await RenderingServer.frame_post_draw
 		_photo("pause"); print("pause ", Time.get_ticks_msec(), " ms")
 	print("fin : %.1f s de jeu en %.1f s, vmax %.0f km/h, tues %d" % [T, (Time.get_ticks_msec() - t0) / 1000.0, maxv * 3.6, g.kills]); get_tree().quit()
+func _process(_dt: float) -> void: # --tete=1 : le casque simule se balance sans arret, on remet la tete a sa place exacte pour les images (apres le reglage de rig.gd)
+	if G.vr and G.demo.has("tete") and main and main.rig and main.rig.origin: main.rig.origin.global_transform *= main.rig.xr_cam.transform.affine_inverse()
 func _photo(n: String) -> void:
 	if G.vr: OS.execute("import", ["-window", "root", OS.get_temp_dir() + "/s_%s.png" % n]) # fenetre miroir du casque simule
 	else: get_viewport().get_texture().get_image().save_png(OS.get_temp_dir() + "/s_%s.png" % n)
 var pre := 0.65
 var _massed := false
+var _pose := false
+var _sante := {}
 func _mass() -> void: # un groupe de passants devant la voiture, pour verifier le gore
 	print("groupe place"); _massed = true; var cr: Crowd = main.crowd; var c := g.player; var f := -c.global_basis.z; f.y = 0; f = f.normalized(); var r := f.cross(Vector3.UP); var k := 0
 	for i in cr.active:
 		if k >= 34: break
-		var d := 14.0 + k * 1.15; var p := c.global_position + f * d + r * randf_range(-1.9, 1.9); cr.px[i] = p.x; cr.pz[i] = p.z; cr.py[i] = main.world.height(p.x, p.z); cr.alive[i] = 1; cr.st[i] = [1, 3, 5][k % 3]; cr.ang[i] = randf() * TAU; cr.spd[i] = 0.0; k += 1
+		var d := 14.0 + k * 1.15; var p := c.global_position + f * d + r * randf_range(-1.9, 1.9); cr.px[i] = p.x; cr.pz[i] = p.z; cr.py[i] = main.world.height(p.x, p.z); cr.colle[i] = null; cr.alive[i] = 1; cr.st[i] = [1, 3, 5][k % 3]; cr.ang[i] = randf() * TAU; cr.spd[i] = 0.0; k += 1
 func _low(on: bool) -> void: # images reduites pour faire vivre particules et reflets a moindre cout
 	var vp := get_viewport(); vp.disable_3d = false; vp.scaling_3d_scale = 0.1 if on else 1.0
 	main.world.env.ssr_enabled = not on and G.cfg.qualite >= 2; main.world.env.volumetric_fog_enabled = not on and G.cfg.qualite >= 1; main.world.env.ssao_enabled = not on and G.cfg.qualite >= 1

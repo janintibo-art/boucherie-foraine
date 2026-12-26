@@ -1,10 +1,24 @@
 # Boucherie Foraine
 
-Course, carnage et barbe à papa dans une fête foraine maudite, la nuit. Un jeu Windows à l'esprit de Carmageddon, avec son propre univers, en deux versions : **PC** et **PC VR**.
+Course, carnage et barbe à papa dans une fête foraine maudite, puis dans une ville cyberpunk sous la pluie. Un jeu Windows à l'esprit de Carmageddon, avec son propre univers, en deux versions : **PC** et **PC VR**.
 
 ![Carnage devant les stands](captures/2_carnage.jpg)
 
 Sang et violence de dessin animé à toutes les courses : jeu réservé aux adultes.
+
+## Deux circuits
+
+- **Fête foraine** : grande roue, chapiteau, stands à pulvériser et bouche de clown géante.
+- **Néo-Boucherie** : ville sous la pluie, robot boucher qui abat son couperet sur la route, tube où l'on roule la tête en bas, canal d'acide à sauter, tram, geisha hologramme de 16 mètres.
+
+Le choix se fait dans le menu, sur PC comme en VR.
+
+| | |
+|---|---|
+| ![Carnage sous la pluie](captures/neo_5_carnage.jpg) | ![Le robot boucher vient de frapper](captures/neo_2_robot_boucher.jpg) |
+| ![Dans le tube, la tête en bas](captures/neo_3_tube.jpg) | ![Le saut du canal d'acide](captures/neo_4_canal.jpg) |
+| ![L'envol au bout du viaduc](captures/neo_6_viaduc.jpg) | ![Le départ](captures/neo_1_depart.jpg) |
+| ![Le tube vu depuis un casque VR](captures/neo_7_vr_tube.jpg) | ![Le menu](captures/neo_8_menu.jpg) |
 
 ## Jouer
 
@@ -17,11 +31,11 @@ Il n'y a rien à installer. Il faut une carte graphique compatible Vulkan. Toute
 
 - Finir les 3 tours du circuit.
 - Envoyer les 5 adversaires à la casse.
-- Vider le parc de ses 320 passants.
+- Vider le circuit de ses 320 passants.
 
 Le chrono descend sans arrêt. Chaque passant fauché, chaque choc et chaque cascade rend du temps et des crédits, qui servent à réparer en course et à améliorer les 6 voitures au menu.
 
-## Captures
+## La fête foraine en images
 
 | | |
 |---|---|
@@ -76,4 +90,4 @@ Au démarrage, le jeu charge les fichiers `maj_*.pck` posés à côté du .exe. 
 
 ## Crédits
 
-Modèles, textures, sons et musique sont originaux et fabriqués par les scripts de ce dépôt. Les polices Creepster, Rye et Barlow Condensed sont sous licence libre OFL. Ce jeu n'est lié ni à Carmageddon ni à ses éditeurs, et n'en reprend aucun fichier.
+Modèles, textures, sons et musique sont originaux et fabriqués par les scripts de ce dépôt. Les polices Creepster, Rye, Audiowide et Barlow Condensed sont sous licence libre OFL. Ce jeu n'est lié ni à Carmageddon ni à ses éditeurs, et n'en reprend aucun fichier.

@@ -18,7 +18,7 @@ var _lents := PackedStringArray()
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS; main = get_parent(); seed(4)
 	var ec := DisplayServer.window_get_current_screen(); var s := DisplayServer.screen_get_size(ec); var w := DisplayServer.window_get_size()
-	_dit("BOUCHERIE FORAINE %s, essai automatique du %s" % [G.VERSION, Time.get_datetime_string_from_system(false, true)])
+	_dit("BOUCHERIE FORAINE %s, %s, essai automatique du %s" % [G.VERSION, G.circuit().nom, Time.get_datetime_string_from_system(false, true)])
 	_dit("%s | pilote %s | %s | %s, %d coeurs | ecran %d x %d a %.0f Hz | fenetre %d x %d | mises a jour : %s" % [RenderingServer.get_video_adapter_name(), " ".join(OS.get_video_adapter_driver_info()), RenderingServer.get_video_adapter_api_version(), OS.get_processor_name(), OS.get_processor_count(), s.x, s.y, DisplayServer.screen_get_refresh_rate(ec), w.x, w.y, ", ".join(Maj.faites) if Maj.faites else "aucune"])
 	_dit("jeu pret %.1f s apres son lancement" % (Time.get_ticks_msec() / 1000.0))
 	var d := clampf(float(G.demo.essai), 5.0, 600.0)
@@ -77,4 +77,4 @@ func _groupe() -> void:
 	for i: int in cr.active:
 		if k >= 34: break
 		var p := c.global_position + f * (14.0 + k * 1.15) + r * randf_range(-1.9, 1.9)
-		cr.px[i] = p.x; cr.pz[i] = p.z; cr.py[i] = main.world.height(p.x, p.z); cr.alive[i] = 1; cr.st[i] = [1, 3, 5][k % 3]; cr.ang[i] = randf() * TAU; cr.spd[i] = 0.0; k += 1
+		cr.px[i] = p.x; cr.pz[i] = p.z; cr.py[i] = main.world.height(p.x, p.z); cr.colle[i] = null; cr.alive[i] = 1; cr.st[i] = [1, 3, 5][k % 3]; cr.ang[i] = randf() * TAU; cr.spd[i] = 0.0; k += 1

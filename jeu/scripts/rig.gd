@@ -30,6 +30,7 @@ var grabbing := false
 var gauge_vp: SubViewport
 var _prev := {}
 var recentre := 1.0
+var roulis := 0.0 ## la camera tourne avec la voiture dans le tube antigravite
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF; process_priority = 50
@@ -93,20 +94,20 @@ func haptic(a: float, d: float) -> void:
 func _process(dt: float) -> void:
 	var rd := dt / maxf(0.05, Engine.time_scale); trauma = maxf(0.0, trauma - rd * 1.5)
 	if not car or not is_instance_valid(car): return
-	var X := car.get_global_transform_interpolated(); var v := car.linear_velocity; var sp := v.length()
+	var X := car.get_global_transform_interpolated(); var v := car.linear_velocity; var sp := v.length(); roulis = lerp_angle(roulis, car.roulis, 1.0 - exp(-dt * 7.0)); if absf(roulis) < 0.0005: roulis = 0.0
 	if xr_ok: _vr(dt, X, sp); return
 	var k: float = trauma * trauma * (1.0 if G.cfg.secousses else 0.0); var t := Time.get_ticks_msec() * 0.001; var sh := Vector3(sin(t * 47.0), sin(t * 53.0 + 1.0), sin(t * 41.0 + 2.0)) * k
 	if game and not game.running and not game.over and game.player == null: _showcase(dt, X); return
 	if mode == 0:
-		var f := -X.basis.z; f.y = 0.0; var hv := Vector3(v.x, 0, v.z)
+		var R := Basis(car.roulis_axe, roulis) if roulis != 0.0 else Basis(); var Ri := R.transposed(); var U := R.y; var f := Ri * -X.basis.z; f.y = 0.0; var hv := Ri * v; hv.y = 0.0
 		var want := atan2(-f.x, -f.z)
 		if hv.length() > 6.0 and hv.normalized().dot(f.normalized()) > 0.0: want = lerp_angle(want, atan2(-hv.x, -hv.z), 0.45)
-		yaw = lerp_angle(yaw, want, 1.0 - exp(-dt * 6.5)); var B := Basis(Vector3.UP, yaw + (PI if back else 0.0))
-		var tall: float = car.info.cab[6]; var dist := 5.4 + car.half.z * 0.55 + sp * 0.022; var tgt := X.origin + Vector3.UP * (tall + 0.10); var want_p := tgt + B * Vector3(0, 1.05 + tall * 0.22, dist)
+		yaw = lerp_angle(yaw, want, 1.0 - exp(-dt * 6.5)); var B := R * Basis(Vector3.UP, yaw + (PI if back else 0.0))
+		var tall: float = car.info.cab[6]; var dist := 5.4 + car.half.z * 0.55 + sp * 0.022; var tgt := X.origin + U * (tall + 0.10); var want_p := tgt + B * Vector3(0, 1.05 + tall * 0.22, dist)
 		var q := PhysicsRayQueryParameters3D.create(tgt, want_p, 1); var h := car.get_world_3d().direct_space_state.intersect_ray(q)
 		if h: want_p = h.position + h.normal * 0.25
-		want_p.y = maxf(want_p.y, car.world.height(want_p.x, want_p.z) + 0.5)
-		pos = want_p; cam.position = pos + sh * 0.35; cam.look_at(tgt + B * Vector3(0, -0.12, -4.0) + sh * 0.2, Vector3.UP); cam.rotate_object_local(Vector3.BACK, sh.x * 0.04)
+		if roulis == 0.0: want_p.y = maxf(want_p.y, car.world.height(want_p.x, want_p.z, want_p.y) + 0.5)
+		pos = want_p; cam.position = pos + sh * 0.35; cam.look_at(tgt + B * Vector3(0, -0.12, -4.0) + sh * 0.2, U); cam.rotate_object_local(Vector3.BACK, sh.x * 0.04)
 		cam.fov = lerpf(cam.fov, 68.0 + clampf(sp / 60.0, 0, 1) * 20.0 + (7.0 if car.nitro_on and car.gas > 0.1 else 0.0), 1.0 - exp(-dt * 4.0))
 	else:
 		var e := car.eye + Vector3(0, 0.02, -0.05) if mode == 2 else Vector3(0, car.info.cab[6] + 0.34, -car.info.cab[2] + 0.1)
@@ -128,15 +129,15 @@ func _vr(dt: float, X: Transform3D, sp: float) -> void:
 	if menu:
 		var c := X.origin + X.basis * Vector3(3.6, 0, -4.4); c.y = car.world.height(c.x, c.z) + 1.62; origin.global_transform = Transform3D(Basis.looking_at((X.origin - c) * Vector3(1, 0, 1)), c)
 	else:
-		var B := X.basis.orthonormalized()
+		var R := Basis(car.roulis_axe, roulis) if roulis != 0.0 else Basis(); var B := R.transposed() * X.basis.orthonormalized()
 		if G.cfg.horizon: B = Basis(Vector3.UP, B.get_euler().y).slerp(B, lerpf(1.0, 0.25, smoothstep(0.2, 0.7, B.y.y))) # confort : la tete reste presque droite, la voiture penche autour
-		origin.global_transform = Transform3D(B, X * car.eye)
+		origin.global_transform = Transform3D(R * B, X * car.eye)
 	if menu_q:
 		var O := origin.global_transform; menu_q.global_transform = O * (Transform3D(Basis(Vector3.UP, 0.26), Vector3(-0.62, 0.08, -2.25)) if menu else Transform3D(Basis(), Vector3(0.30, 0.02, -1.35)))
 	xr_cam.cull_mask = 0xFFFFB if not menu and menu_q and menu_q.visible else 0xFFFFF # en pause la voiture s'efface : le pare-brise et le volant cacheraient le menu
 	if recentre > 0.0: recentre -= dt; if recentre <= 0.0: XRServer.center_on_hmd(XRServer.RESET_BUT_KEEP_TILT, false)
 	if pressed("right_hand", "primary_click"): recentre = 0.01
-	var turn := absf(car.angular_velocity.y); var want := 0.0 if menu or not G.cfg.vignette else clampf(turn * 0.35 + (sp - 14.0) * 0.010, 0.0, 0.75) + trauma * 0.2
+	var turn := absf(car.angular_velocity.y); var want := 0.0 if menu or not G.cfg.vignette else clampf(turn * 0.35 + (sp - 14.0) * 0.010 + minf(0.30, absf(roulis) * 0.5), 0.0, 0.75) + trauma * 0.2
 	vig_k = lerpf(vig_k, want, 1.0 - exp(-dt * 5.0)); vig.set_shader_parameter("k", vig_k)
 	_wheel(dt, menu)
 

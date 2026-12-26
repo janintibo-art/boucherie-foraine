@@ -24,6 +24,8 @@ func va(s: String) -> void: # place le curseur du menu sur une ligne
 func course() -> void: while not M.game.running: await f()
 func _tout() -> void:
 	await pret(); ok(M.menu.visible and M.menu.page == "titre", "menu titre")
+	var ci := int(G.cfg.circuit); await va("circuit"); await t("m_droite"); await pret(); ok(G.cfg.circuit == 1 - ci and M.menu.rows[M.menu.sel][1] == "circuit" and M.world.track.size() > 100, "circuit change : %s, %d m" % [G.circuit().nom, M.world.track.size() * 2])
+	if G.cfg.circuit != int(OS.get_environment("CIRCUIT")): await va("circuit"); await t("m_gauche"); await pret(); ok(G.cfg.circuit == ci, "retour au circuit " + G.circuit().nom)
 	await va("voiture"); for i in 6: await t("m_droite", 12)
 	ok(is_instance_valid(M.show_car) and G.cfg.voiture == 0, "les 6 voitures defilent")
 	await va("difficulte"); for i in 3: await t("m_gauche")
@@ -54,4 +56,4 @@ func _tout() -> void:
 	if M.game.over: await f(100); await t("pause")
 	else: await t("pause"); await va("menu"); await t("m_ok")
 	await pret(); ok(M.menu.visible and M.menu.page == "titre" and M.game.player == null, "retour au menu titre")
-	var cf := ConfigFile.new(); ok(cf.load(G.SAVE) == OK and int(cf.get_value("jeu", "meilleur", 0)) > 0, "sauvegarde : record %s, banque %s" % [cf.get_value("jeu", "meilleur", "?"), cf.get_value("jeu", "banque", "?")])
+	var cf := ConfigFile.new(); ok(cf.load(G.SAVE) == OK and int(cf.get_value("jeu", G.record_cle(), 0)) > 0, "sauvegarde : record %s, banque %s" % [cf.get_value("jeu", G.record_cle(), "?"), cf.get_value("jeu", "banque", "?")])

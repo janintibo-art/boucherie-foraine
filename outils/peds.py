@@ -91,6 +91,60 @@ def hercule():
     p.g(hd,sk,3,560,sub=ho,k=.025,vox=.011)
     p.g([cone((0,.125,1.603),(s*.06,.105,1.592),.019,.014) for s in(-1,1)]+[cone((s*.06,.105,1.592),(s*.095,.09,1.632),.013,.004) for s in(-1,1)],(.06,.03,.02),4,200,k=.008,vox=.008,bone=1)
     p.g([tor((0,0,.99),.205,.028)],(.65,.45,.12),7,240,bone=0); p.mouth(w=.034,h=.014); p.eyes(col=(1,.4,.1)); return p
+# ---------------------------------------------------------------- Neo-Boucherie
+CY=(.05,.75,1.0); MG=(1.0,.05,.50)
+def lr(f): return [x for s in(-1,1) for x in f(s)]
+def punk():
+    p=Ped(); T,A,H,L,S=body(1.0,1.12,.95); hd,ho=headbase(); sk=(.80,.60,.52); cu=(.035,.03,.04)
+    p.g(T,(.62,.06,.10),2,360,k=.045)
+    p.g([ell((0,-.01,1.24),(.195,.135,.235)),cone((-.15,0,1.39),(.15,0,1.39),.078)]+[cone(PIV[a],PIV[b],.074,.062) for a,b in((2,3),(4,5))]+[cone(PIV[3],WR+[0,0,.05],.060,.050),cone(PIV[5],mir(WR)+[0,0,.05],.060,.050)],cu,7,900,k=.035,sub=[ell((0,.17,1.20),(.075,.12,.34))])
+    p.g(H,sk,3,360,k=.012,vox=.010); p.g(L,(.10,.22,.12),5,440); p.g([cone((s*.11,-.01,.34),(s*.11,-.01,.08),.078,.070) for s in(-1,1)]+[cone((s*.11,-.05,.06),(s*.12,.15,.055),.066,.060) for s in(-1,1)],(.05,.05,.055),7,340,k=.03)
+    p.g(lr(lambda s:[cone((s*(.13+.035*i),.02-.03*(i%2),1.45-.012*i),(s*(.15+.05*i),.03-.04*(i%2),1.54-.02*i),.013,.002) for i in range(4)]),(.82,.84,.88),7,170,k=.004,vox=.007)
+    p.g(hd+[cone((0,0,1.40),(0,0,1.56),.050)]+[ell((s*.095,0,1.64),(.014,.022,.032)) for s in(-1,1)],sk,3,660,sub=ho,k=.025,vox=.011)
+    for i in range(7): a=-.35+i*.42; y,z=.012+.10*math.cos(a+.35),1.655+.118*math.sin(a+.35); u=np.array([0,math.cos(a+.35)*.6,math.sin(a+.35)+.25]); p.g([cone((0,y,z),tuple(np.array((0,y,z))+u*(.17 if 0<i<6 else .11)),.024,.006)],(1.0,.04,.45) if i%2 else (.95,.10,.75),6,60,vox=.010,k=0,bone=1)
+    p.g([cone((-.10,.07,1.70),(-.02,.118,1.69),.016,.014),ell((-.040,.112,1.672),(.024,.018,.022))],(.55,.57,.60),7,110,vox=.008,bone=1); p.g([ell((-.040,.128,1.672),.013)],(1,.03,.02),6,50,vox=.006,k=0,bone=1); p.g([ell((.036,.098,1.672),.016)],(.9,1,.8),6,50,vox=.007,k=0,bone=1)
+    p.mouth(w=.044,h=.020); p.g(lr(lambda s:[ell((s*.03,.128,1.555),.006),ell((s*.098,.03,1.61),.008)]),(.85,.85,.9),7,60,vox=.005,k=0,bone=1); return p
+def androide():
+    p=Ped(); T,A,H,L,S=body(1,1,1); bl=(.80,.83,.88); no=(.045,.048,.06)
+    p.g([ell((0,.005,1.29),(.160,.108,.155)),cone((-.13,0,1.39),(.13,0,1.39),.060)],bl,7,420,k=.04); p.g([cone((0,0,1.00),(0,0,1.20),.074,.082)]+[tor((0,0,1.04+.05*i),.083,.010) for i in range(4)],no,7,300,k=.008,vox=.011,bone=0); p.g([ell((0,0,.975),(.142,.105,.085))],bl,7,180,k=.02)
+    p.g([ell(PIV[i],r) for i,r in((2,.056),(3,.044),(4,.056),(5,.044),(6,.070),(7,.056),(8,.070),(9,.056))]+H,no,7,620,k=.010,vox=.010)
+    for s in(-1,1):
+        m=(lambda q:np.array(q,float)) if s<0 else mir; a,b,w=m(PIV[2]),m(PIV[3]),m(WR); f=lambda u,v,t:u+(v-u)*t
+        p.g([cone(f(a,b,.18),f(a,b,.82),.052,.043)],bl,7,90); p.g([cone(f(b,w,.16),f(b,w,.94),.044,.034)],bl,7,90); a,b,w=m(PIV[6]),m(PIV[7]),m((-.11,-.01,.10)); p.g([cone(f(a,b,.14),f(a,b,.84),.082,.058)],bl,7,120); p.g([cone(f(b,w,.14),f(b,w,.96),.060,.042)],bl,7,120); p.g([cone(m((-.11,-.05,.050)),m((-.12,.13,.040)),.048,.042)],bl,7,100)
+        p.g([cone(f(a,b,.25)+[s*.075,0,0],f(a,b,.72)+[s*.056,0,0],.007,.007)],CY,6,40,vox=.007,k=0); p.g([cone(m((-.205,.02,1.33)),m((-.262,.02,1.17)),.008,.008)],CY,6,40,vox=.007,k=0)
+    p.g([cone((0,0,1.40),(0,0,1.56),.036)],no,7,80,bone=1); p.g([ell((0,.0,1.660),(.088,.106,.126)),ell((0,.03,1.585),(.062,.074,.055))],bl,7,460,k=.03,sub=[ell((0,.115,1.672),(.082,.035,.036))],vox=.010,bone=1)
+    p.g([ell((0,.070,1.672),(.078,.030,.027))],CY,6,130,vox=.008,bone=1); p.g([ell((0,.108,1.30),(.034,.016,.034))],CY,6,70,vox=.008,bone=0); p.g(lr(lambda s:[cone((s*.088,0,1.66),(s*.102,0,1.66),.030,.026)]),no,7,80,bone=1)
+    p.stump=((.04,.55,.85),6,(.55,.57,.62),7); return p
+def cadre():
+    p=Ped(); T,A,H,L,S=body(1,1.1,1.05); hd,ho=headbase(); sk=(.74,.58,.48); co=(.050,.055,.085)
+    p.g([ell((0,0,1.22),(.180,.125,.245)),ell((0,.005,1.0),(.170,.125,.13)),cone((-.15,0,1.385),(.15,0,1.385),.070)]+A,co,0,980,k=.035,sub=[ell((0,.165,1.37),(.052,.09,.17))])
+    p.g([ell((0,.055,1.32),(.070,.065,.13))],(.86,.87,.92),0,130); p.g([cone((0,.122,1.40),(0,.140,1.17),.011,.024)],(1.0,.30,.04),6,70,vox=.008,k=0,bone=0)
+    p.g(H,sk,3,360,k=.012,vox=.010); p.g(L,co,0,440); p.g(S,(.02,.02,.022),7,220); p.g(hd+[cone((0,0,1.40),(0,0,1.56),.050)]+[ell((s*.095,0,1.64),(.014,.022,.032)) for s in(-1,1)],sk,3,660,sub=ho,k=.025,vox=.011)
+    p.g([ell((0,-.02,1.715),(.099,.112,.088)),cone((-.05,.08,1.765),(.06,.09,1.77),.026,.020)],(.03,.025,.025),7,240,sub=[ell((0,.125,1.62),(.10,.09,.10))],k=.02,bone=1)
+    p.g([rbox((0,.105,1.675),(.088,.040,.034),.014)]+[cone((s*.088,.09,1.68),(s*.100,-.04,1.68),.012,.012) for s in(-1,1)],(.03,.03,.035),7,220,k=.01,vox=.009,bone=1); p.g([ell((0,.146,1.676),(.074,.010,.013))],(.10,1.0,.55),6,80,vox=.007,k=0,bone=1); p.mouth(w=.036,h=.018)
+    q=mir(WR)+[0,.03,-.27]; p.g([rbox(tuple(q),(.036,.155,.105),.012)],(.30,.13,.05),7,90,vox=.012,bone=5); p.g([cone(q+[0,-.04,.13],q+[0,.04,.13],.009,.009)],(.6,.6,.62),7,40,vox=.008,k=0,bone=5); return p
+def geisha():
+    p=Ped(); T,A,H,L,S=body(.84,.86,.86); hd,ho=headbase(); fa=(.95,.93,.92); ki=(.16,.02,.30)
+    p.g([ell((0,0,1.23),(.140,.105,.20)),cone((-.13,0,1.38),(.13,0,1.38),.058)]+[cone(PIV[a],PIV[b],.060,.075) for a,b in((2,3),(4,5))],ki,1,620,k=.04,sub=[ell((0,.13,1.42),(.045,.09,.07))])
+    for s in(-1,1): m=(lambda q:np.array(q,float)) if s<0 else mir; p.g([cone(m(PIV[3]),m(WR)+[0,0,.02],.066,.078),ell(m(WR)+[0,-.045,-.10],(.030,.082,.165))],ki,1,320,k=.04,bone=3 if s<0 else 5); p.g([ell(m(WR)+[0,-.045,-.235],(.034,.070,.030))],MG,6,70,vox=.011,bone=3 if s<0 else 5)
+    p.g(H,fa,3,340,k=.012,vox=.010); p.g(L,(.90,.88,.90),0,420); p.g([ell((0,0,1.075),(.146,.116,.078))],(.95,.55,.05),7,200,bone=0); p.g([ell((0,-.135,1.11),(.085,.055,.095))],(.95,.55,.05),7,120,bone=0); p.g([tor((0,0,1.075),.136,.012)],CY,6,150,vox=.010,k=0,bone=0)
+    n=22;vs=[];fs=[];R=[(.128,1.04),(.185,.86),(.235,.66),(.242,.625)]
+    for i in range(n): a=2*math.pi*i/n; vs+=[(r*math.cos(a),r*.92*math.sin(a),z) for r,z in R]
+    for i in range(n):
+        for j in range(3): a,b=i*4+j,((i+1)%n)*4+j; fs+=[[a,b,b+1],[a,b+1,a+1],[a,b+1,b],[a,a+1,b+1]]
+    p.G.append((np.array(vs),fs,ki,1,0)); p.g([tor((0,0,.628),.236,.011)],MG,6,220,vox=.012,k=0,bone=0)
+    p.g([rbox((s*.115,.03,.035),(.050,.115,.012),.006) for s in(-1,1)]+[rbox((s*.115,.03+d,.012),(.045,.016,.022),.004) for s in(-1,1) for d in(-.05,.06)],(.70,.04,.04),7,200,k=.004,vox=.011); p.g(S,(.92,.92,.95),0,180)
+    p.g(hd+[cone((0,0,1.36),(0,0,1.56),.043)],fa,3,620,sub=ho,k=.025,vox=.011)
+    p.g([ell((0,-.025,1.705),(.108,.115,.105)),ell((-.095,-.02,1.72),(.055,.07,.065)),ell((.095,-.02,1.72),(.055,.07,.065)),ell((0,-.045,1.835),(.078,.072,.060))],(.02,.015,.03),7,460,sub=[ell((0,.135,1.625),(.082,.09,.11))],k=.03,bone=1)
+    for s,c in((-1,CY),(1,MG)): p.g([cone((s*-.10,.0,1.80),(s*.17,-.02,1.90),.008,.006),ell((s*.17,-.02,1.90),.020)],c,6,80,vox=.008,k=.005,bone=1)
+    p.g([ell((0,.107,1.578),(.020,.012,.011))],(.85,.01,.02),7,50,vox=.006,bone=1); p.eyes(col=(1,.10,.55)); p.g([ell((0,.108,1.735),.009)],(.9,.02,.05),6,40,vox=.006,k=0,bone=1); return p
+def flic():
+    p=Ped(); T,A,H,L,S=body(1.18,1.32,1.2); hd,ho=headbase(); ar=(.045,.052,.075); no=(.02,.02,.025)
+    p.g(T+A,no,0,760,k=.04); p.g([rbox((0,.06,1.25),(.150,.075,.145),.04),rbox((0,-.07,1.24),(.150,.065,.155),.04),rbox((0,.04,1.05),(.140,.085,.045),.03)],ar,7,420,k=.02,vox=.014,bone=0)
+    p.g(lr(lambda s:[ell((s*.225,0,1.425),(.085,.098,.075)),ell((s*.275,-.02,1.12),(.056,.066,.075))]),ar,7,300,k=0); p.g(H,no,7,320,k=.012,vox=.010); p.g(L,(.05,.06,.09),5,440); p.g(lr(lambda s:[ell((s*.105,.045,.50),(.066,.050,.085)),cone((s*.11,.03,.40),(s*.11,.03,.14),.062,.054)]),ar,7,280,k=.01); p.g([cone((s*.11,-.01,.24),(s*.11,-.01,.08),.072,.066) for s in(-1,1)]+[cone((s*.11,-.05,.06),(s*.12,.15,.052),.062,.055) for s in(-1,1)],no,7,300,k=.03)
+    p.g([cone((0,0,1.40),(0,0,1.58),.060)],no,0,80); p.g([ell((0,-.008,1.690),(.128,.146,.150)),rbox((0,.075,1.560),(.075,.055,.040),.025)],ar,7,460,sub=[ell((0,.135,1.675),(.100,.070,.048))],k=.02,vox=.012,bone=1)
+    p.g([ell((0,.080,1.675),(.098,.056,.040))],(.04,.22,1.0),6,170,vox=.010,bone=1); p.g([ell((-.225,.02,1.495),(.030,.022,.018))],(1,.02,.02),6,50,vox=.009,k=0,bone=0); p.g([ell((.225,.02,1.495),(.030,.022,.018))],(.03,.20,1),6,50,vox=.009,k=0,bone=0)
+    p.g([cone(WR+[.0,-.04,-.075],WR+[.0,.09,-.055],.019,.019)],no,7,60,vox=.009,k=0,bone=3); p.g([cone(WR+[.0,.09,-.055],WR+[.0,.50,.01],.015,.013)],(.25,.60,1.0),6,60,vox=.009,k=0,bone=3); return p
 SEG=[(0,(0,0,.9),(0,0,1.42)),(1,(0,0,1.5),(0,0,1.8)),(2,PIV[2],PIV[3]),(3,PIV[3],WR+[0,0,-.12]),(4,PIV[4],PIV[5]),(5,PIV[5],mir(WR)+[0,0,-.12]),(6,PIV[6],PIV[7]),(7,PIV[7],(-.11,0,.0)),(8,PIV[8],PIV[9]),(9,PIV[9],(.11,0,.0))]
 def bonew(V,only):
     n=len(V); D=np.zeros((n,10))
@@ -120,7 +174,14 @@ def make(name,p):
         me.polygons.foreach_set('use_smooth',[True]*len(me.polygons)); o=bpy.data.objects.new(n,me); bpy.context.collection.objects.link(o); return o
     objs=[mk(name,vs,fs,cs,uv,uv2)]
     # version lointaine
-    lo=mk(name+'_far',vs,fs,cs,uv,uv2); mod(lo,'DECIMATE',ratio=.22); apply(lo); lo.name=name+'_far'; objs.append(lo)
+    if name in('clown','lapin','visiteur','ballerine','hercule'): lo=mk(name+'_far',vs,fs,cs,uv,uv2); mod(lo,'DECIMATE',ratio=.22); apply(lo); lo.name=name+'_far'
+    else: # piece par piece : les membres gardent leur forme, les details s'allegent davantage
+        L=[]; o0=0
+        for V,F,col,pat,only in p.G:
+            m=len(V); q=mk(name+'_q',vs[o0:o0+m],[list(f) for f in F],cs[o0:o0+m],uv[o0:o0+m],uv2[o0:o0+m]); o0+=m; big=max(np.ptp(np.array(V),axis=0))>.30; mod(q,'DECIMATE',ratio=min(1,max(.30 if big else .16,14/len(F)))); apply(q); L.append(q)
+        with bpy.context.temp_override(active_object=L[0],object=L[0],selected_objects=L,selected_editable_objects=L): bpy.ops.object.join()
+        lo=L[0]; lo.name=name+'_far'
+    objs.append(lo)
     # morceaux pour le demembrement
     dom=np.array(dom); names=['torso','head','uarmL','farmL','uarmR','farmR','thighL','shinL','thighR','shinR']
     V=np.array(vs)
@@ -134,14 +195,15 @@ def make(name,p):
         for j,sg in js:
             J=PIV[j]; q=[s for s in SEG if s[0]==j][0]; d=np.array(q[2],float)-J; d/=np.linalg.norm(d); d=d*sg
             r={1:.052,2:.056,3:.045,4:.056,5:.045,6:.078,7:.054,8:.078,9:.054}[j]
-            for add,col,pat,t in(([ell(J+d*.0,(r,r,r*.8)),ell(J+d*.03+[.01,.012,0],r*.55),ell(J+d*.025-[.014,.01,0],r*.5)],(.45,.02,.03),8,70),([cone(J,J+d*.075,r*.26,r*.20),ell(J+d*.08,r*.28)],(.88,.82,.66),9,40)):
+            sc=getattr(p,'stump',((.45,.02,.03),8,(.88,.82,.66),9)) # chair et os, ou cables et metal
+            for add,col,pat,t in(([ell(J+d*.0,(r,r,r*.8)),ell(J+d*.03+[.01,.012,0],r*.55),ell(J+d*.025-[.014,.01,0],r*.5)],*sc[:2],70),([cone(J,J+d*.075,r*.26,r*.20),ell(J+d*.08,r*.28)],*sc[2:],40)):
                 VV,FF=mesh(add,k=.01,vox=.011,tris=t); o=len(v); v+=VV.tolist(); f+=[[x+o for x in t2] for t2 in FF]; c+=[(*col,1)]*len(VV); u+=[(b/16,b/16)]*len(VV); u2+=[(0,pat/16)]*len(VV)
         objs.append(mk(names[b],v,f,c,u,u2,PIV[b]))
     return objs
 if __name__=='__main__':
     MATS['ped']=(.8,.8,.8,0,.6)
     OUT=os.path.join(os.path.dirname(__file__),'../jeu/assets/peds'); os.makedirs(OUT,exist_ok=True)
-    fn=dict(clown=clown,lapin=lapin,visiteur=visiteur,ballerine=ballerine,hercule=hercule)
+    fn=dict(clown=clown,lapin=lapin,visiteur=visiteur,ballerine=ballerine,hercule=hercule,punk=punk,androide=androide,cadre=cadre,geisha=geisha,flic=flic)
     for n in (sys.argv[1].split(',') if len(sys.argv)>1 else fn):
         reset(); objs=make(n,fn[n]()); export(f'{OUT}/{n}.glb'); print(n,[len(o.data.polygons) for o in objs])
         if '--render' in sys.argv:
