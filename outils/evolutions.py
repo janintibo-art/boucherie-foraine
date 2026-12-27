@@ -15,6 +15,7 @@ REG={
 'bolide':dict(rea=[(-.32,-1.62,1.42)],r=.24,l=.95,cor=(0,-.16,1.70),pot=(.86,-.98,.17,.86,1.74)),
 'bus':dict(rea=[(-.42,-3.42,.88),(.42,-3.42,.88)],r=.27,l=.90,cor=(0,1.18,2.82),pot=(1.20,1.40,.20,.86,2.72)),
 'eboueur':dict(rea=[(-.45,-3.30,.78),(.45,-3.30,.78)],r=.26,l=.85,cor=(0,1.52,2.70),pot=(1.28,.74,.20,.92,3.02)),
+'friteuse':dict(rea=[(-.36,-3.34,.80),(.36,-3.34,.80)],r=.24,l=.85,cor=(0,2.42,2.62),pot=(1.30,.74,.20,.92,3.02)),
 'depanneur':dict(rea=[(-.64,-3.22,1.24),(.64,-3.22,1.24)],r=.27,l=.90,cor=(0,.36,2.60),pot=(1.13,-1.12,.20,1.80,3.04)),
 }
 def pique(b,p,d,L,r,m='chrome',n=10):
@@ -24,7 +25,7 @@ def belier(c,F):
     S=c['st'][-1]; yf=S[0]; W=S[6]; zb=S[1]; H=S[3]-S[1]; out=[]; av=.92 if c['deco'] in('muscle','monster') else .74; ec=W+.20
     if c['deco']=='bumper': av=.86; ec=W+.42
     if c['deco']=='crane': av=1.16; ec=W+.52
-    if c['deco']=='benne': av=.96; ec=W+.32
+    if c['deco'] in('benne','friteuse'): av=.96; ec=W+.32
     b=MB(); zz=[zb+.02,zb+H*.62]
     A=lambda s,t,z,dy=0: Vector((s*ec*t,yf+av-(av-.12)*t**1.25+dy,z))
     for z in zz: # deux longerons epais, en etrave
@@ -72,7 +73,7 @@ def lame_scie(R,n=28):
     for i in range(5): R0=rot('Z',72*i); b.cyl(R0@Vector((.075,0,.03)),R0@Vector((.075,0,.065)),.014,'dark',n=6)
     return b
 def scies(c,F):
-    S=c['st'][-1]; yf=S[0]; W=S[6]; zb=S[1]; H=S[3]-S[1]; out=[]; z=zb+H*.40; b=MB(); dx=max(.60,W*.86); dy=yf+(.60 if c['deco'] in('muscle','monster') else {'crane':1.0,'benne':.84}.get(c['deco'],.52))
+    S=c['st'][-1]; yf=S[0]; W=S[6]; zb=S[1]; H=S[3]-S[1]; out=[]; z=zb+H*.40; b=MB(); dx=max(.60,W*.86); dy=yf+(.60 if c['deco'] in('muscle','monster') else {'crane':1.0,'benne':.84,'friteuse':1.0}.get(c['deco'],.52))
     for s in(-1,1):
         b.box((s*dx,yf+.24,z-.10),(.16,.72,.09),'dark',bev=.015); b.box((s*dx*.72,yf-.02,z-.10),(.10,.40,.14),'metal',bev=.01,R=rot('Z',-s*28)); b.cyl((s*dx,dy,z-.16),(s*dx,dy,z+.09),.055,'metal',n=14)
         b.box((s*dx,dy-.30,z+.10),(.30,.10,.05),'yellow',bev=.01); b.tube([(s*dx,yf-.05,z-.02),(s*dx*1.05,yf+.1,z+.10),(s*dx,dy-.16,z+.02)],.022,'rubber',n=8)

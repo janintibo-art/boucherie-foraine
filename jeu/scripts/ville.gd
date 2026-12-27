@@ -472,7 +472,8 @@ func _process(dt: float) -> void:
 	if _ecl > 0.0: _ecl = maxf(0.0, _ecl - dt * 1.5); var e := _ecl * _ecl; ciel.set_shader_parameter("eclair", e * 1.6); moon.light_energy = lune_k + e * 0.9
 
 func _physics_process(dt: float) -> void:
-	_robot_vit(dt); _tram_vit(dt); if not game: return
+	_robot_vit(dt); _tram_vit(dt); if game: _turbos_vit(dt)
+func _turbos_vit(dt: float) -> void: ## plaques d'acceleration et prime de la tete en bas
 	for c in game.cars:
 		var p: Vector3 = c.global_position; var ok := false
 		for X: Transform3D in turbos: var q: Vector3 = (p - X.origin) * X.basis; if absf(q.x) < 2.9 and absf(q.z) < 3.9 and q.y > -0.6 and q.y < 1.6: ok = true; break

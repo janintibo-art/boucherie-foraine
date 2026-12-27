@@ -1,17 +1,25 @@
 # Boucherie Foraine
 
-Course, carnage et barbe à papa dans une fête foraine maudite, puis dans une ville cyberpunk sous la pluie. Un jeu Windows à l'esprit de Carmageddon, avec son propre univers, en deux versions : **PC** et **PC VR**.
+Course, carnage et barbe à papa dans une fête foraine maudite, dans une ville cyberpunk sous la pluie, puis sur le plan de travail d'une cuisine géante. Un jeu Windows à l'esprit de Carmageddon, avec son propre univers, en deux versions : **PC** et **PC VR**.
 
 ![Carnage devant les stands](captures/2_carnage.jpg)
 
 Sang et violence de dessin animé à toutes les courses : jeu réservé aux adultes.
 
-## Deux circuits
+## Trois circuits
 
 - **Fête foraine** : grande roue, chapiteau, stands à pulvériser et bouche de clown géante.
 - **Néo-Boucherie** : ville sous la pluie, robot boucher qui abat son couperet sur la route, tube où l'on roule la tête en bas, canal d'acide à sauter, tram, geisha hologramme de 16 mètres.
+- **La Cuisine géante** : les véhicules font la taille de jouets. Chef cochon qui abat son hachoir, couteaux qui tombent, plaques brûlantes, évier à sauter, frigo gelé, couteau en guise de pont et macaroni où l'on roule la tête en bas.
 
 Le choix se fait dans le menu, sur PC comme en VR.
+
+| | |
+|---|---|
+| ![Le chef et son hachoir](captures/cuisine_2_chef.jpg) | ![Carnage sur la nappe](captures/cuisine_3_carnage.jpg) |
+| ![Le saut de l'évier](captures/cuisine_4_evier.jpg) | ![Dans le frigo](captures/cuisine_5_frigo.jpg) |
+| ![Dans le macaroni, la tête en bas](captures/cuisine_6_macaroni.jpg) | ![Le départ](captures/cuisine_1_depart.jpg) |
+| ![Le chef vu du siège, en VR](captures/cuisine_7_vr.jpg) | |
 
 | | |
 |---|---|
@@ -29,12 +37,13 @@ Il n'y a rien à installer. Il faut une carte graphique compatible Vulkan. Toute
 
 ## Championnat
 
-Neuf courses en trois étapes, avec un boss à la fin de chacune. Détruire le boss suffit pour gagner son véhicule : le Bus de ramassage, l'Éboueur, puis le Dépanneur. Chaque course a son ambiance, de la purée de pois à la lune de sang, et la dernière se court au lever du jour. La course libre garde les deux circuits.
+Douze courses en quatre étapes, avec un boss à la fin de chacune. Détruire le boss suffit pour gagner son véhicule : le Bus de ramassage, l'Éboueur, le Dépanneur, puis la Friteuse. Chaque course a son ambiance, de la purée de pois à la lune de sang, et jusqu'à la cuisine gelée. La course libre garde les trois circuits.
 
 | | |
 |---|---|
 | ![Le Bus de ramassage charge](captures/champ_1_bus.jpg) | ![L'Éboueur et ses sacs piégés](captures/champ_2_eboueur.jpg) |
 | ![Le câble du Dépanneur au lever du jour](captures/champ_3_depanneur.jpg) | ![La page du championnat](captures/champ_4_menu.jpg) |
+| ![La Friteuse et son huile bouillante](captures/champ_5_friteuse.jpg) | ![La cuisine gelée](captures/champ_6_givre.jpg) |
 
 ## Le dernier qui roule gagne
 
@@ -42,7 +51,7 @@ Une seule règle : rester le dernier en état de rouler. Pas de tours, pas de ch
 
 - **La casse** : la tôle se plie là où ça tape et reste pliée, les pièces pendent puis s'arrachent, les pneus éclatent, les roues partent, les épaves finissent parfois coupées en deux. Moteur, boîte, direction, freins, châssis et roues s'usent séparément et changent la conduite.
 - **Les réparations** : on tient la touche en roulant, les crédits filent. En panne, il reste 9 secondes pour payer le dépanneur, qui double son prix à chaque fois.
-- **Les évolutions** : une victoire ou trois adversaires détruits donnent une pièce à choisir parmi trois. Huit pièces à trois niveaux, visibles sur chacun des neuf véhicules et montées au garage.
+- **Les évolutions** : une victoire ou trois adversaires détruits donnent une pièce à choisir parmi trois. Huit pièces à trois niveaux, visibles sur chacun des dix véhicules et montées au garage.
 - **La sauvegarde** : trois parties séparées, enregistrées automatiquement et partagées entre les versions PC et VR.
 
 | | |
@@ -106,4 +115,4 @@ Au démarrage, le jeu charge les fichiers `maj_*.pck` posés à côté du .exe. 
 
 ## Crédits
 
-Modèles, textures, sons et musique sont originaux et fabriqués par les scripts de ce dépôt. Les polices Creepster, Rye, Audiowide et Barlow Condensed sont sous licence libre OFL. Ce jeu n'est lié ni à Carmageddon ni à ses éditeurs, et n'en reprend aucun fichier.
+Modèles, textures, sons et musique sont originaux et fabriqués par les scripts de ce dépôt. Les polices Creepster, Rye, Audiowide, Bangers et Barlow Condensed sont sous licence libre OFL. Ce jeu n'est lié ni à Carmageddon ni à ses éditeurs, et n'en reprend aucun fichier.

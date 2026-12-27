@@ -7,6 +7,7 @@ uniform vec3 horizon = vec3(0.0);
 uniform vec3 disque = vec3(1.35, 1.12, 0.86);
 uniform float taille = 1.0;
 uniform float etoiles = 1.0;
+uniform float piece = 0.0; // 1 : une piece fermee (la cuisine), pour les reflets
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
 void sky() {
 	vec3 d = EYEDIR;
@@ -30,4 +31,5 @@ void sky() {
 	c = mix(c, vec3(0.055, 0.032, 0.058) * (0.5 + n) + vec3(0.62, 0.42, 0.34) * pow(max(md, 0.0), 14.0) * 0.55 + vec3(0.14, 0.04, 0.03) * exp(-y * 6.0), cl * 0.82);
 	c = c * teinte + horizon * exp(-y * 5.5) * (0.35 + 0.65 * smoothstep(-0.6, 1.0, md)) * (0.75 + 0.5 * n);
 	COLOR = c;
+	if (piece > 0.5) COLOR = mix(vec3(0.20, 0.105, 0.045), vec3(0.075, 0.042, 0.022), smoothstep(-0.1, 0.9, d.y)) + vec3(1.6, 0.95, 0.5) * smoothstep(0.985, 0.999, max(dot(d, normalize(vec3(0.5, 0.8, 0.3))), dot(d, normalize(vec3(-0.6, 0.7, -0.4))))) * teinte;
 }

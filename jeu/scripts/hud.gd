@@ -69,7 +69,7 @@ func _meute(c: Vector2, h: float, e: float) -> void:
 		if k.wrecked: # rayee de la liste
 			var d := Vector2(h * 0.30, h * 0.42) * S; for q in [1.0, -1.0]: draw_line(Vector2(x, c.y) - d * Vector2(q, 1), Vector2(x, c.y) + d * Vector2(q, 1), Color(1.0, 0.06, 0.04), h * 0.065 * S, true)
 		x += e * S
-const COURT := {"faucheuse": "FAUCHEUSE", "corbillard": "CORBILLARD", "glacier": "GLACIER", "tamponneuse": "TAMPON", "barbapapa": "À PAPA", "bolide": "BOZO", "bus": "LE BUS", "eboueur": "L'ÉBOUEUR", "depanneur": "DÉPANNEUR"}
+const COURT := {"faucheuse": "FAUCHEUSE", "corbillard": "CORBILLARD", "glacier": "GLACIER", "tamponneuse": "TAMPON", "barbapapa": "À PAPA", "bolide": "BOZO", "bus": "LE BUS", "eboueur": "L'ÉBOUEUR", "depanneur": "DÉPANNEUR", "friteuse": "FRITEUSE"}
 ## ce qui reste au boss
 func _vie(o: Vector2, w: float, h: float, z: float) -> void:
 	var b: Car = game.boss; if b == null or b.wrecked or not game.running: return # avant le depart, sa place est prise par le nom de la course
@@ -129,13 +129,13 @@ func _pops() -> void: # les plus recents en bas, les autres s'empilent au-dessus
 
 ## reduction pour qu'un texte tienne dans une largeur (en points d'un ecran de 1080 lignes)
 func _tient(f: Font, t: String, z: float, l: float) -> float:
-	if G.cfg.circuit == 1: z *= 0.64 if f == G.f_title else 0.84; f = G.f_neo # comme G.ecrit
+	var q := G.lettres(f, z); f = q[0]; z = q[1] # comme G.ecrit
 	return minf(1.0, l / maxf(1.0, f.get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, int(z)).x))
 func _messages(y: float) -> void:
 	var g := game; var X := size.x * 0.5
 	if not g.running and not g.over: # depart
 		var n := int(ceilf(g.count)); if n <= 3 and n > 0: var k := 1.0 + (g.count - floorf(g.count)) * 0.5; txt(G.f_title, Vector2(X, size.y * 0.52), str(n), (300 if role == "pc" else 190) * k, RED, 1, 14)
-	if not g.running and not g.over and not g.trn.is_empty(): txt(G.f_sign, Vector2(X, 218 * S if role == "pc" else y - 60 * S), "COURSE %d : %s" % [G.course + 1, g.trn.nom], 56 if role == "pc" else 46, Color(1, 0.8, 0.3), 1, 8); txt(G.f_ui, Vector2(X, 270 * S if role == "pc" else y - 14 * S), g.trn.txt, 34 if role == "pc" else 32, CREAM, 1, 6)
+	if not g.running and not g.over and not g.trn.is_empty(): txt(G.f_sign, Vector2(X, (218 if G.cfg.circuit != 2 else 230) * S if role == "pc" else y - 60 * S), "COURSE %d : %s" % [G.course + 1, g.trn.nom], 56 if role == "pc" else 46, Color(1, 0.8, 0.3), 1, 8); txt(G.f_ui, Vector2(X, (270 if G.cfg.circuit != 2 else 276) * S if role == "pc" else y - 14 * S), g.trn.txt, 34 if role == "pc" else 32, CREAM, 1, 6)
 	var small := y + (74 if role == "pc" else 66) * S
 	if g.running and g.player.down: # en panne : le temps de payer
 		var t := "%d" % ceilf(maxf(0.0, g.sursis)); txt(G.f_title, Vector2(X, y + (150 if role == "pc" else 90) * S), t, (190 if role == "pc" else 130) * (1.0 + 0.25 * fposmod(g.sursis, 1.0)), Color(1.0, 0.12, 0.06), 1, 12); txt(G.f_sign, Vector2(X, y + (215 if role == "pc" else 140) * S), ("[RETOUR ARRIÈRE] : PAYER LE DÉPANNEUR" if not G.vr else "B : PAYER LE DÉPANNEUR") if g.credits >= g.prix_panne() else "PAS DE QUOI PAYER LE DÉPANNEUR", 40 if role == "pc" else 34, CREAM, 1, 8)

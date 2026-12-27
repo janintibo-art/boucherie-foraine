@@ -48,6 +48,8 @@ func _ready() -> void:
 			_pose = true; var w = main.world; var i := int(G.demo.pos); var ar := float(G.demo.get("arc", "0")); var N: Vector3 = w._secn(i, ar) if "zone_tube" in w else Vector3.UP; var P: Vector3 = (w._sec(i, ar) if "zone_tube" in w else w.track[i]) + N * 0.75
 			p.ti = i; p.teleport(Transform3D(Basis.looking_at(w.tdir[i], N), P)); p.linear_velocity = w.tdir[i] * float(G.demo.get("v", "36")); p.ghost = 0.0
 			if G.demo.has("rob"): w.rob.t = float(G.demo.rob); w.rob.fait = false
+			if G.demo.has("chef"): w.chef.t = float(G.demo.chef); w.chef.fait = false # secondes du cycle, le hachoir touche a 4,12
+			if G.demo.has("plaques"): w.plq_t = float(G.demo.plaques) # chaudes de 5,5 a 9,6 pour la premiere
 		if _pose and G.demo.has("arc"): p.steer_in = clampf(-p.angular_velocity.dot(p.global_basis.y) * 0.5, -1.0, 1.0); p.gas = 1.0; p.brake = 0.0; p.hand = false
 		if G.demo.has("chocs"):
 			for c in g.cars:

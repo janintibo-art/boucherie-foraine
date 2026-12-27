@@ -36,6 +36,8 @@ var nitro := 100.0
 var free_nitro := 0.0
 var tank := 0.0
 var soap := 0.0
+var glisse := 0.0 ## roues dans l'huile
+var friture := 0.0 ## percute par la friteuse : la tole cuit encore un moment
 var tesla := 0.0
 var blood := 0.0
 var last_by: Car
@@ -204,7 +206,8 @@ func _physics_process(dt: float) -> void:
 	if colle: apply_central_force(-haut * 14.0 * mass)
 	if colle != (gravity_scale == 0.0): gravity_scale = 0.0 if colle else 1.0; if not colle: redresse = 1.6
 	redresse = maxf(0.0, redresse - dt)
-	for k in ["free_nitro", "tank", "soap", "tesla", "ghost"]: if get(k) > 0.0: set(k, maxf(0.0, get(k) - dt))
+	for k in ["free_nitro", "tank", "soap", "tesla", "ghost", "glisse", "friture"]: if get(k) > 0.0: set(k, maxf(0.0, get(k) - dt))
+	if friture > 0.0 and not wrecked: hurt(3.4 * dt / armor, null); if world.fx and randf() < dt * 22.0: world.fx.fire(global_transform * Vector3(randf_range(-0.8, 0.8), half.y, randf_range(-1.5, 1.5)), linear_velocity * 0.5 + Vector3.UP, 1, 0.3)
 	if down or wrecked: gas = 0.0; brake = 0.35; nitro_on = false; steer_in *= 0.9
 	var mx := lerpf(0.62, 0.115, clampf(absf(speed) / 48.0, 0.0, 1.0) ** 0.62)
 	var sv: float = casse.volant(steer_in, sp); var fr: float = casse.freinage(); var nr: int = casse.roues()
@@ -238,7 +241,7 @@ func _physics_process(dt: float) -> void:
 		var st: float = steer if w.front else 0.0
 		var f := (-B.z).rotated(up, st); f = (f - n * f.dot(n)).normalized(); var r := f.cross(n)
 		var pv := v + angular_velocity.cross(rel - B * center_of_mass); var vl := pv.dot(r); var vf := pv.dot(f)
-		var mu: float = spec.grip * grip_k * [1.0, 0.95, 0.80, 0.70][w.surf] * world.adherence * (0.42 if soap > 0.0 else 1.0) * (0.55 if w.creve else 1.0)
+		var mu: float = spec.grip * grip_k * [1.0, 0.95, 0.80, 0.70, 0.50][w.surf] * world.adherence * (0.42 if soap > 0.0 else (0.55 if glisse > 0.0 else 1.0)) * (0.55 if w.creve else 1.0)
 		var mul := mu
 		if not w.front and hand: mul *= 0.40
 		elif absf(vl) > 5.0: mul *= 0.82
@@ -249,7 +252,7 @@ func _physics_process(dt: float) -> void:
 		if b_in > 0.0: fx_ += clampf(-vf * m4 / dt * 0.5, -1.0, 1.0) * minf(absf(vf) * m4 / dt * 0.5, b_in * mass * 5.4 * fr)
 		if hand and not w.front: fx_ += clampf(-vf * m4 / dt * 0.4, -mass * 2.2, mass * 2.2)
 		if g_in < 0.05 and b_in < 0.05: fx_ -= vf * m4 * 0.32
-		if w.surf >= 2: fx_ -= vf * m4 * [0, 0, 0.10, 0.20][w.surf]
+		if w.surf >= 2: fx_ -= vf * m4 * [0, 0, 0.10, 0.20, 0.0][w.surf]
 		if w.creve: fx_ -= vf * m4 * 0.16
 		fx_ = clampf(fx_, -mu * 1.25 * Nn, mu * 1.25 * Nn)
 		var ap := rel + up * (center_of_mass.y * (0.36 if not G.vr else 0.62)) # plus bas = plus de roulis
@@ -284,7 +287,7 @@ func _marks(w: Dictionary, p: Vector3, n: Vector3, v: Vector3) -> void:
 		var d: Vector3 = p - w.last; var L := d.length()
 		if L > 0.42:
 			if L < 2.5:
-				var c := Color(0.0, 0.0, 0.0, 0.62 * w.slip) if w.surf < 2 else Color(0.03, 0.02, 0.012, 0.55 * w.slip)
+				var c := Color(0.0, 0.0, 0.0, 0.62 * w.slip) if w.surf < 2 else Color(0.85, 0.92, 0.96, 0.30 * w.slip) if w.surf == 4 else Color(0.03, 0.02, 0.012, 0.55 * w.slip)
 				if w.blood > 0.04: c = Color(0.115, 0.0, 0.002, minf(0.95, w.blood * 1.2)); w.blood -= L * 0.022
 				fx.mark((p + w.last) * 0.5, d, n, 0.24 if w.r < 0.6 else 0.46, L * 1.08, c)
 			w.last = p
@@ -292,7 +295,7 @@ func _marks(w: Dictionary, p: Vector3, n: Vector3, v: Vector3) -> void:
 	if w.slip > 0.45 and randf() < 0.35 * w.slip:
 		if w.surf < 2: fx.smoke(p + n * 0.15, v * 0.25 + Vector3.UP * 0.6)
 		else: fx.dust(p, 1, 1.0)
-	elif w.surf >= 2 and v.length_squared() > 90.0 and randf() < 0.16: fx.dust(p, 1, 1.0)
+	elif (w.surf == 2 or w.surf == 3) and v.length_squared() > 90.0 and randf() < 0.16: fx.dust(p, 1, 1.0)
 
 func _stands(v: Vector3, sp: float) -> void:
 	if sp < 9.0: return
@@ -378,6 +381,7 @@ func _on_hit(h: Dictionary) -> void:
 		o.last_by = self if absf(speed) >= absf(o.speed) * 0.6 else o.last_by; o.last_by_t = game.time if game else 0.0
 		if not frontal: x *= 1.35
 		if kind == "tamponneuse": x *= 0.7
+		if o.kind == "friteuse" and kind != "friteuse" and absf(o.speed) > absf(speed) * 0.6: friture = 4.0
 		if o.tank > 0.0: x *= 2.2
 		if (o.global_transform.affine_inverse() * P).z < -o.half.z * 0.5: x *= o.att_av
 	else: x *= 0.62

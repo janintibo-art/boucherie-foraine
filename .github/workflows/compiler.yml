@@ -67,7 +67,7 @@ jobs:
 
       - name: Jouer une partie de contrôle sur chaque circuit
         run: |
-          for c in 0 1; do
+          for c in 0 1 2; do
             CIRCUIT=$c timeout 300 godot --headless --audio-driver Dummy --fixed-fps 60 --path jeu res://dev/parcours.tscn > "parcours_$c.log" 2>&1 || true
             if ! grep -q "PARCOURS TERMINE" "parcours_$c.log" || grep -qE "SCRIPT ERROR|ECHEC" "parcours_$c.log"; then tail -50 "parcours_$c.log"; echo "::error::La partie de contrôle a échoué sur le circuit $c"; exit 1; fi
           done

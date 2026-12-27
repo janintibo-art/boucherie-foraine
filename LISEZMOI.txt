@@ -1,5 +1,5 @@
-BOUCHERIE FORAINE - version 5
-Course, carnage et barbe à papa, dans une fête foraine maudite ou dans une ville cyberpunk, la nuit.
+BOUCHERIE FORAINE - version 6
+Course, carnage et barbe à papa, dans une fête foraine maudite, dans une ville cyberpunk ou sur le plan de travail d'une cuisine géante.
 
 LANCER LE JEU
   BoucherieForaine.exe     version PC, écran, clavier, souris ou manette
@@ -11,7 +11,7 @@ SI WINDOWS BLOQUE LE JEU
   Fenêtre bleue « Windows a protégé votre ordinateur » : clique sur Informations complémentaires, puis sur Exécuter quand même. Les .exe ne sont pas signés, c'est tout.
   « Windows ne parvient pas à accéder au périphérique, au chemin d'accès ou au fichier » : Windows vérifie encore le fichier. Attends une minute et réessaie.
 
-DEUX CIRCUITS
+TROIS CIRCUITS
 Dans le menu, va sur la ligne CIRCUIT et appuie à gauche ou à droite : le décor change en quelques secondes. Le choix est gardé.
   FÊTE FORAINE     la grande roue, le chapiteau, la bouche du clown.
   NÉO-BOUCHERIE    la ville sous la pluie. Pièges à connaître :
@@ -19,10 +19,19 @@ Dans le menu, va sur la ligne CIRCUIT et appuie à gauche ou à droite : le déc
     Le canal d'acide : prends la rampe vite, sur la plaque turbo.
     Le tube : la voiture colle aux parois, tu peux rouler au plafond. Reviens au sol avant la sortie.
     Le tram : il sonne avant de passer et il ne freine pas.
+  LA CUISINE GÉANTE   un centimètre y vaut un mètre. Pièges à connaître :
+    Le chef : quand il grogne, une bande rouge s'allume sur le billot, c'est là que son hachoir tombe.
+    Les couteaux : juste après le départ, une cible rouge sur la nappe annonce celui qui arrive. Il reste planté quelques secondes.
+    Les plaques de cuisson : quand elles rougissent, la tôle cuit et les cuistots aussi.
+    Le rouleau à pâtisserie : une cloche sonne, puis il traverse la route.
+    L'évier : prends la planche à découper vite, sur la plaque turbo.
+    Le frigo : le sol est gelé, freine avant d'entrer.
+    Le couteau et le macaroni : le couteau sert de pont, et dans le macaroni la voiture colle aux parois.
+    Le bord du plan de travail : il est ouvert par endroits, et le carrelage est très loin en bas.
 
 CHAMPIONNAT
-Neuf courses en trois étapes, de plus en plus dures. Il faut gagner une course pour ouvrir la suivante. Si tu perds, tu gardes tes crédits et tu réessaies.
-Chaque course a son ambiance : brume à couper au couteau, panne de courant, lune de sang, déluge, et le jour qui se lève pour la dernière.
+Douze courses en quatre étapes, de plus en plus dures. Il faut gagner une course pour ouvrir la suivante. Si tu perds, tu gardes tes crédits et tu réessaies.
+Chaque course a son ambiance : brume à couper au couteau, panne de courant, lune de sang, déluge, lever du jour, cuisine gelée.
 Un boss ferme chaque étape. Détruis-le et son véhicule est à toi, même si tu perds la course juste après.
   Course 3   LE BUS DE RAMASSAGE   il klaxonne, prend son élan et charge. Écarte-toi au dernier moment, puis tape-le de côté.
              Gagné : les piétons écrasés rapportent moitié plus.
@@ -30,9 +39,12 @@ Un boss ferme chaque étape. Détruis-le et son véhicule est à toi, même si t
              Gagné : chaque piéton broyé répare un peu la tôle.
   Course 9   LE DÉPANNEUR          il t'accroche avec son câble : la nitro le casse. À mi-vie, il se répare une fois.
              Gagné : le dépannage coûte moitié prix.
+  Course 12  LA FRITEUSE           elle arrose la route d'huile bouillante. Les flaques brûlent et glissent : contourne-les.
+             Gagné : les véhicules que tu percutes continuent de cuire un moment.
 Les boss et leurs sbires ne se battent pas entre eux : ils sont tous là pour toi.
 Un véhicule gagné sert partout, a ses propres évolutions, et reste à toi pour toujours.
 Une fois champion, tu peux recommencer le championnat en plus dur.
+Si tu avais déjà gagné les neuf premières courses, la dixième est ouverte : rien n'est à refaire.
 COURSE LIBRE garde les règles habituelles, sur le circuit de ton choix.
 
 GAGNER
@@ -118,4 +130,4 @@ Le numéro de version est affiché en bas du menu.
 SOURCES
 Le projet Godot 4.7.2 et les scripts Python qui fabriquent voitures, passants, décors, textures et sons sont ici :
 https://github.com/janintibo-art/boucherie-foraine
-Les polices Creepster, Rye, Audiowide et Barlow Condensed sont sous licence libre OFL (texte dans jeu/assets/fonts des sources).
+Les polices Creepster, Rye, Audiowide, Bangers et Barlow Condensed sont sous licence libre OFL (texte dans jeu/assets/fonts des sources).

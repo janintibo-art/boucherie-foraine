@@ -1,7 +1,7 @@
 extends RefCounted
-## Championnat : neuf courses en trois etapes, de plus en plus dures. Un boss ferme chaque etape : le detruire suffit pour gagner son vehicule.
+## Championnat : douze courses en quatre etapes, de plus en plus dures. Un boss ferme chaque etape : le detruire suffit pour gagner son vehicule.
 ## La progression est dans la sauvegarde : tournee (courses gagnees), gagnes (vehicules de boss), tournees (championnats finis, chacun rend le suivant plus dur).
-const ETAPES := ["LA FOIRE", "LA VILLE", "LA DERNIÈRE TOURNÉE"]
+const ETAPES := ["LA FOIRE", "LA VILLE", "LA DERNIÈRE TOURNÉE", "LA CUISINE"]
 ## n : adversaires (sans le boss) ; envie : ardeur a attaquer ; dur : resistance des adversaires, plus faible quand personne d'autre que le joueur ne les abime ; force : mal qu'ils font ; kit : evolutions en plus ; haine : preference pour le joueur ; clan : ils ne se battent pas entre eux
 const COURSES := [
 	{"nom": "TOUR DE CHAUFFE", "txt": "Trois adversaires un peu rouillés. De quoi se faire la main.", "circuit": 0, "amb": "", "n": 3, "envie": 0.7, "dur": 0.75, "force": 0.75, "kit": -2, "prime": 3000},
@@ -12,8 +12,11 @@ const COURSES := [
 	{"nom": "JOUR DES POUBELLES", "txt": "L'éboueur lance des sacs piégés. Détruis-le, il est à toi.", "circuit": 1, "amb": "acide", "n": 3, "envie": 1.1, "dur": 0.6, "force": 1.0, "kit": 1, "clan": true, "boss": "eboueur", "prime": 14000},
 	{"nom": "LUNE DE SANG", "txt": "Cette nuit, ils ont tous choisi la même proie : toi.", "circuit": 0, "amb": "sang", "n": 5, "envie": 1.3, "dur": 1.0, "force": 1.0, "kit": 1, "haine": 30.0, "prime": 10000},
 	{"nom": "DÉLUGE", "txt": "L'orage est sur la ville. La route glisse, la foudre éclaire.", "circuit": 1, "amb": "deluge", "n": 5, "envie": 1.25, "dur": 1.2, "force": 1.1, "kit": 2, "prime": 12000},
-	{"nom": "LE DERNIER DÉPANNAGE", "txt": "Il t'accroche avec son câble et répare sa propre tôle. Détruis-le, il est à toi.", "circuit": 0, "amb": "aube", "n": 3, "envie": 1.2, "dur": 0.7, "force": 1.1, "kit": 2, "clan": true, "boss": "depanneur", "prime": 30000}]
-const KITS := {"bus": {"plaques": 1}, "eboueur": {"plaques": 2, "bloc": 1}, "depanneur": {"lames": 3, "bloc": 2}} ## evolutions montees sur les boss
+	{"nom": "LE DERNIER DÉPANNAGE", "txt": "Il t'accroche avec son câble et répare sa propre tôle. Détruis-le, il est à toi.", "circuit": 0, "amb": "aube", "n": 3, "envie": 1.2, "dur": 0.7, "force": 1.1, "kit": 2, "clan": true, "boss": "depanneur", "prime": 30000},
+	{"nom": "COUP DE FEU", "txt": "Toute la brigade est sur le plan de travail, et le chef aussi.", "circuit": 2, "amb": "", "n": 5, "envie": 1.25, "dur": 1.15, "force": 1.1, "kit": 2, "foule": 1.35, "prime": 16000},
+	{"nom": "CHAMBRE FROIDE", "txt": "Le frigo est resté ouvert. Toute la cuisine a gelé, et ça glisse.", "circuit": 2, "amb": "givre", "n": 5, "envie": 1.3, "dur": 1.2, "force": 1.15, "kit": 2, "prime": 18000},
+	{"nom": "BAIN DE FRITURE", "txt": "La Friteuse arrose la route d'huile bouillante. Détruis-la, elle est à toi.", "circuit": 2, "amb": "brule", "n": 3, "envie": 1.25, "dur": 0.75, "force": 1.15, "kit": 3, "clan": true, "boss": "friteuse", "prime": 45000}]
+const KITS := {"bus": {"plaques": 1}, "eboueur": {"plaques": 2, "bloc": 1}, "depanneur": {"lames": 3, "bloc": 2}, "friteuse": {"plaques": 2, "bloc": 2}} ## evolutions montees sur les boss
 
 ## la course en cours, vide en course libre
 static func course() -> Dictionary: return COURSES[G.course] if G.course >= 0 else {}
@@ -42,7 +45,9 @@ const AMB := {
 	"acide": {"ciel": Color(0.45, 1.55, 0.50), "brume": Color(0.030, 0.120, 0.035), "ep": 0.0090, "vol": 0.016, "amb": Color(0.18, 0.38, 0.22), "lune": Color(0.55, 1.0, 0.55), "pluie": Color(0.35, 1.0, 0.25)},
 	"sang": {"ciel": Color(1.7, 0.30, 0.30), "horizon": Color(0.17, 0.006, 0.006), "brume": Color(0.095, 0.008, 0.012), "ep": 0.0055, "vol": 0.010, "amb": Color(0.46, 0.15, 0.19), "lune": Color(1.0, 0.22, 0.16), "force": 1.25, "disque": Color(0.50, 0.018, 0.010), "taille": 3.2, "etoiles": 0.5},
 	"deluge": {"ciel": Color(0.62, 0.70, 0.95), "brume": Color(0.060, 0.065, 0.120), "ep": 0.0125, "vol": 0.020, "amb": Color(0.20, 0.25, 0.42), "pluie": Color(0.62, 0.74, 0.95), "averse": 1.6, "orage": 0.28, "adherence": 0.86},
-	"aube": {"ciel": Color(1.8, 1.6, 2.6), "horizon": Color(0.80, 0.24, 0.06), "brume": Color(0.22, 0.105, 0.075), "ep": 0.0042, "vol": 0.0085, "amb": Color(0.62, 0.50, 0.66), "lune": Color(1.0, 0.60, 0.32), "force": 1.7, "dir": Vector3(-0.62, 0.17, -0.77), "disque": Color(3.6, 1.7, 0.55), "taille": 2.0, "etoiles": 0.0}}
+	"aube": {"ciel": Color(1.8, 1.6, 2.6), "horizon": Color(0.80, 0.24, 0.06), "brume": Color(0.22, 0.105, 0.075), "ep": 0.0042, "vol": 0.0085, "amb": Color(0.62, 0.50, 0.66), "lune": Color(1.0, 0.60, 0.32), "force": 1.7, "dir": Vector3(-0.62, 0.17, -0.77), "disque": Color(3.6, 1.7, 0.55), "taille": 2.0, "etoiles": 0.0},
+	"givre": {"ciel": Color(0.35, 0.75, 1.5), "brume": Color(0.055, 0.080, 0.115), "ep": 0.0032, "vol": 0.0060, "amb": Color(0.30, 0.42, 0.62), "lune": Color(0.62, 0.82, 1.0), "force": 0.95, "courant": 0.45, "adherence": 0.78},
+	"brule": {"ciel": Color(1.4, 0.75, 0.45), "brume": Color(0.105, 0.040, 0.016), "ep": 0.0022, "vol": 0.0036, "amb": Color(0.52, 0.34, 0.26), "lune": Color(1.0, 0.60, 0.34), "force": 1.05}}
 
 static func amb() -> Dictionary: return AMB.get(course().get("amb", ""), {})
 ## appele apres la construction du decor, et a chaque changement de qualite

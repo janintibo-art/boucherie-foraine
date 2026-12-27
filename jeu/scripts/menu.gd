@@ -155,19 +155,20 @@ func _draw() -> void:
 	S = size.y / 1080.0; var W := size.x
 	if load_k >= 0.0:
 		draw_rect(Rect2(Vector2.ZERO, size), Color(G.circuit().fond, 1.0)); if G.cfg.circuit == 1: _grille()
+		elif G.cfg.circuit == 2: _nappe()
 		txt(G.f_title, Vector2(W / 2, size.y * 0.45), " ".join(G.circuit().titre), 170, RED, 1, 10); txt(G.f_sign, Vector2(W / 2, size.y * 0.58), load_t + "...", 40, CREAM, 1); if load_n != "": txt(G.f_sign, Vector2(W / 2, size.y * 0.25), "COURSE %d : %s" % [G.course + 1, load_n], 54, CREAM, 1, 6)
 		draw_rect(Rect2(W / 2 - 320 * S, size.y * 0.63, 640 * S, 16 * S), Color(0.15, 0.05, 0.06)); draw_rect(Rect2(W / 2 - 320 * S, size.y * 0.63, 640 * S * load_k, 16 * S), RED); return
 	var pw := 800.0 * S if not G.vr else W; var fd: Color = G.circuit().fond; var ti: Array = G.circuit().titre; var ville: bool = G.cfg.circuit == 1
 	if G.vr: draw_rect(Rect2(Vector2.ZERO, size), Color(fd, 1.0 if ville else 0.93)) # les neons percent un fond translucide
 	else:
-		var kx := [0.0, 0.45, 0.70, 0.90, 1.05, 1.20]; var ka := [0.86, 0.80, 0.66, 0.42, 0.18, 0.0] # degrade continu
+		var kx := [0.0, 0.45, 0.70, 0.90, 1.05, 1.20]; var ka := [0.92, 0.90, 0.86, 0.74, 0.34, 0.0] if G.cfg.circuit == 2 else [0.86, 0.80, 0.66, 0.42, 0.18, 0.0] # degrade continu, plus dense devant la nappe claire
 		for i in 5: draw_polygon(PackedVector2Array([Vector2(kx[i] * pw, 0), Vector2(kx[i + 1] * pw, 0), Vector2(kx[i + 1] * pw, size.y), Vector2(kx[i] * pw, size.y)]), PackedColorArray([Color(fd, ka[i]), Color(fd, ka[i + 1]), Color(fd, ka[i + 1]), Color(fd, ka[i])]))
 		if page == "pause": draw_rect(Rect2(Vector2.ZERO, size), Color(0, 0, 0, 0.35))
 	var x := 84.0 * S; var fl := 1.0 if fmod(t, 5.3) > 0.14 else 0.45; var y := 384.0 * S; hot = []
 	if page == "evolution": _choix(x, W); return
-	if page == "tournee": # neuf courses, trois etapes
+	if page == "tournee": # douze courses, quatre etapes
 		txt(G.f_title, Vector2(x, 128 * S), "CHAMPIONNAT", 112, Color(RED * 1.12 * fl, 1.0), 0, 10); var nt: int = G.cfg.tournees
-		txt(G.f_sign, Vector2(x, 178 * S), "Détruis les boss, prends leur véhicule" if nt == 0 else "Champion, %d fois. Les autres sont plus durs." % nt, 30, CREAM, 0, 6); y = 270.0 * S
+		txt(G.f_sign, Vector2(x, 178 * S), "Détruis les boss, prends leur véhicule" if nt == 0 else "Champion, %d fois. Les autres sont plus durs." % nt, 30, CREAM, 0, 6); y = 262.0 * S
 	elif page in ["garage", "sauvegarde"]: # pages longues : le titre du jeu laisse la place
 		txt(G.f_title, Vector2(x, 138 * S), page.to_upper(), 118, Color(RED * 1.12 * fl, 1.0), 0, 10); txt(G.f_sign, Vector2(x, 196 * S), G.SPECS[vehicule()].nom if page == "garage" else "Tout s'enregistre tout seul", 38 if page == "garage" else 30, CREAM, 0, 6)
 		y = 290.0 * S; if page == "garage": txt(G.f_bold, Vector2(x, 246 * S), "EN BANQUE : %s CR" % _fmt(G.cfg.banque), 34, Color(1, 0.8, 0.3)); y = 326.0 * S
@@ -175,18 +176,18 @@ func _draw() -> void:
 	else: txt(G.f_title, Vector2(x, 170 * S), ti[0], 150, Color(RED * 1.12 * fl, 1.0), 0, 10); txt(G.f_title, Vector2(x + 42 * S, 292 * S), ti[1], 150, Color(CREAM * fl, 1.0), 0, 10)
 	if page == "commandes": _controls(x, y + 12 * S); y = 960 * S
 	elif page in ["pause", "options"]: txt(G.f_sign, Vector2(x, y + 12 * S), {"pause": "PAUSE", "options": "OPTIONS"}[page], 50, Color(1, 0.7, 0.25)); y += 96 * S
-	var st: float = {"titre": 62.0, "tournee": 57.0 if rows.size() < 11 else 54.0, "garage": 70.0, "sauvegarde": 116.0}.get(page, 76.0) * S
+	var st: float = {"titre": 62.0, "tournee": 46.0, "garage": 70.0, "sauvegarde": 116.0}.get(page, 76.0) * S
 	for i in rows.size():
-		if page == "tournee" and (i in [0, 3, 6] or i == 9): y += (0.0 if i == 0 else (40.0 if i < 9 else (12.0 if rows.size() < 11 else 4.0))) * S; if i < 9: txt(G.f_ui, Vector2(x, y - 48 * S), "ÉTAPE %d : %s" % [i / 3 + 1, TOURNEE.ETAPES[i / 3]], 27, Color(1, 0.75, 0.3)); draw_line(Vector2(x + 330 * S, y - 57 * S), Vector2(x + 630 * S, y - 57 * S), Color(LAB, 0.35), 2.0 * S)
-		var r: Array = rows[i]; var on := i == sel; var rc := Rect2(x - 26 * S, y - 48 * S, 690 * S if not G.vr else W - 130 * S, 66 * S); hot.append(rc)
+		if page == "tournee" and i % 3 == 0: y += (0.0 if i == 0 else (32.0 if i < TOURNEE.COURSES.size() else 8.0)) * S; if i < TOURNEE.COURSES.size(): txt(G.f_ui, Vector2(x, y - 40 * S), "ÉTAPE %d : %s" % [i / 3 + 1, TOURNEE.ETAPES[i / 3]], 24, Color(1, 0.75, 0.3)); draw_line(Vector2(x + 330 * S, y - 48 * S), Vector2(x + 630 * S, y - 48 * S), Color(LAB, 0.35), 2.0 * S)
+		var r: Array = rows[i]; var on := i == sel; var tr := page == "tournee"; var rc := Rect2(x - 26 * S, y - (48 if not tr else 36) * S, 690 * S if not G.vr else W - 130 * S, (66 if not tr else 47) * S); hot.append(rc)
 		if on: draw_colored_polygon(PackedVector2Array([rc.position + Vector2(16 * S, 0), Vector2(rc.end.x, rc.position.y), Vector2(rc.end.x - 16 * S, rc.end.y), Vector2(rc.position.x, rc.end.y)]), Color(G.circuit().barre, 0.88))
-		txt(G.f_bold, Vector2(x + (12 * S if on else 0.0), y), r[0], 47, (Color.WHITE if on else CREAM) if not (page == "tournee" and r.size() > 2 and r[2] == "FERMÉE") else Color(0.62, 0.52, 0.50))
+		txt(G.f_bold, Vector2(x + (12 * S if on else 0.0), y), r[0], 47 if not tr else 37, (Color.WHITE if on else CREAM) if not (page == "tournee" and r.size() > 2 and r[2] == "FERMÉE") else Color(0.62, 0.52, 0.50))
 		if page == "tournee" and r[1].begins_with("course_"): _case(r, rc, y, i)
 		elif r.size() > 2 and (r.size() < 4 or r[3] == ""): txt(G.f_bold, Vector2(rc.end.x - 34 * S, y - 2 * S), ("◄ %s ►" if on and r[2] not in ["", "À GAGNER", "EN COURS"] and r[1] != "tournee" else "%s") % r[2], 36, Color(1, 0.86, 0.4), 2)
 		if r.size() > 4 and r[3] != "": _crans(Vector2(rc.end.x - 210 * S, y), r[2]); txt(G.f_bold, Vector2(rc.end.x - 30 * S, y), r[3], 36, Color(1, 0.86, 0.4), 2)
 		if r.size() > 4 and page == "sauvegarde": txt(G.f_ui, Vector2(x + 4 * S, y + 46 * S), r[4], 27, Color(0.85, 0.72, 0.62))
 		y += st
-	if page == "tournee" and rows[sel].size() > 4: draw_multiline_string(G.f_ui, Vector2(x, 962 * S), rows[sel][4], HORIZONTAL_ALIGNMENT_LEFT, 660 * S if not G.vr else W - 170 * S, int(31 * S), 3, Color(1.0, 0.90, 0.76).lerp(Color(1, 0.2, 0.1), _refus))
+	if page == "tournee" and rows[sel].size() > 4: draw_multiline_string(G.f_ui, Vector2(x, y + 6 * S), rows[sel][4], HORIZONTAL_ALIGNMENT_LEFT, 660 * S if not G.vr else W - 170 * S, int((31 if rows.size() < 14 else 27) * S), 3, Color(1.0, 0.90, 0.76).lerp(Color(1, 0.2, 0.1), _refus))
 	if page == "tournee" and not a_moi(): txt(G.f_bold, Vector2(x, 1058 * S), "Véhicule pas encore gagné : change-le dans le menu", 28, Color(1, 0.45, 0.2))
 	if page == "garage" and rows[sel].size() > 4: draw_multiline_string(G.f_ui, Vector2(x, y + 4 * S), rows[sel][4], HORIZONTAL_ALIGNMENT_LEFT, 660 * S if not G.vr else W - 170 * S, int(30 * S), 3, Color(0.92, 0.80, 0.68))
 	if page == "titre" and G.sans_casque: txt(G.f_bold, Vector2(W - 60 * S, 70 * S), "CASQUE VR NON DÉTECTÉ : le jeu tourne sur l'écran", 34, Color(1.0, 0.45, 0.2), 2, 6); txt(G.f_ui, Vector2(W - 60 * S, 108 * S), "Allume le casque et SteamVR (ou Quest Link), puis relance", 28, CREAM, 2, 5)
@@ -205,8 +206,8 @@ func _verrou() -> String: var k := TOURNEE.ou(G.CARS[G.cfg.voiture]); return "À
 ## etat d'une course : gagnee, a courir, fermee ; une tete de boss si elle en a un
 func _case(r: Array, rc: Rect2, y: float, i: int) -> void:
 	var c := {"GAGNÉE": Color(0.45, 1.0, 0.45), "À COURIR": Color(1, 0.86, 0.4), "FERMÉE": Color(0.55, 0.42, 0.40)}
-	txt(G.f_bold, Vector2(rc.end.x - 30 * S, y - 2 * S), r[2], 33, c[r[2]], 2); if not TOURNEE.COURSES[i].has("boss"): return
-	var pris: bool = TOURNEE.COURSES[i].boss in G.cfg.gagnes; txt(G.f_bold, Vector2(rc.end.x - 150 * S, y - 2 * S), "BOSS", 30, Color(1.0, 0.25, 0.12) if not pris else Color(0.45, 1.0, 0.45), 2)
+	txt(G.f_bold, Vector2(rc.end.x - 30 * S, y - 2 * S), r[2], 29, c[r[2]], 2); if not TOURNEE.COURSES[i].has("boss"): return
+	var pris: bool = TOURNEE.COURSES[i].boss in G.cfg.gagnes; txt(G.f_bold, Vector2(rc.end.x - 150 * S, y - 2 * S), "BOSS", 27, Color(1.0, 0.25, 0.12) if not pris else Color(0.45, 1.0, 0.45), 2)
 
 ## cinq carres : ceux qui sont pleins sont achetes
 func _crans(o: Vector2, n: int) -> void:
@@ -229,6 +230,15 @@ func _grille() -> void: ## chargement de la ville : une route de lumiere qui fil
 	for i in range(-14, 15): draw_line(Vector2(W * 0.5 + i * W * 0.022, h), Vector2(W * 0.5 + i * W * 0.16, H), Color(RED, 0.34), 2.0 * S, true)
 	for i in 9: var y := h + (H - h) * pow((i + fmod(t, 1.0)) / 9.0, 2.2); draw_line(Vector2(0, y), Vector2(W, y), Color(LAB, 0.10 + 0.35 * (y - h) / (H - h)), 2.0 * S, true)
 	draw_line(Vector2(0, h), Vector2(W, h), Color(LAB, 0.8), 3.0 * S, true)
+
+func _nappe() -> void: ## chargement de la cuisine : une nappe a carreaux qui glisse sous les roues
+	var W := size.x; var H := size.y; var h := H * 0.72; var d := fmod(t * 0.7, 2.0)
+	for i in 8:
+		var a := pow(clampf((i + d - 1.0) / 7.0, 0.0, 1.0), 2.0); var b := pow(clampf((i + d) / 7.0, 0.0, 1.0), 2.0); var y0 := h + (H - h) * a; var y1 := h + (H - h) * b; if y1 - y0 < 0.5: continue
+		for k in range(-9, 9):
+			var c := (0.10 if posmod(k, 2) == 0 else 0.0) + (0.10 if i % 2 == 0 else 0.0); if c == 0.0: continue
+			var x0 := W * 0.5 + W * 0.12 * (0.45 + 0.9 * a) * k; var x1 := W * 0.5 + W * 0.12 * (0.45 + 0.9 * b) * k; var e0 := W * 0.12 * (0.45 + 0.9 * a); var e1 := W * 0.12 * (0.45 + 0.9 * b)
+			draw_colored_polygon(PackedVector2Array([Vector2(x0, y0), Vector2(x0 + e0, y0), Vector2(x1 + e1, y1), Vector2(x1, y1)]), Color(RED, c * 2.6 * (0.35 + 0.65 * b)))
 
 func _controls(x: float, y: float) -> void:
 	var L := [["Accélérer / freiner", "Z / S  ou  flèches", "RT / LT"], ["Tourner", "Q / D  ou  flèches", "Stick gauche"], ["Frein à main", "ESPACE", "A"], ["Nitro", "MAJ", "B ou RB"], ["Réparer : tenir", "RET. ARRIÈRE ou E", "Y"], ["Remettre en piste", "R", "SELECT"], ["Caméra / rétro", "C / V", "X / clic stick droit"], ["Klaxon, corne", "H", "LB"], ["Pause", "ÉCHAP", "START"]]

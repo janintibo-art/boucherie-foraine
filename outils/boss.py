@@ -1,5 +1,6 @@
-"""Pieces propres aux trois vehicules de boss : bus de ramassage, camion-benne, depanneuse. Appele par cars.py (deco)."""
+"""Pieces propres aux quatre vehicules de boss : bus de ramassage, camion-benne, depanneuse, camion-friteuse. Appele par cars.py (deco)."""
 from common import *
+MATS.update({'fromage':(.9,.65,.15,0,.5),'inox':(.6,.6,.62,1,.3),'huile':(1,.55,.06,0,.1),'peau':(.8,.5,.4,0,.5),'chair':(.75,.2,.16,0,.4),'plaque_r':(1,.15,.02,0,.5)})
 def ecrit(b,t,p,h,m,R=None,ep=.012):
     """mot en relief, centre en p ; lisible depuis +y sans rotation"""
     c=bpy.data.curves.new('t','FONT'); c.body=t; c.size=h; c.extrude=ep; c.align_x='CENTER'; c.align_y='CENTER'; c.resolution_u=2
@@ -180,4 +181,62 @@ def crane(c,b,fb,rb,k,yf,yr,ww,zc):
     for s in(-1,1): e.box((s*.13,y+.04,z+.52),(.20,.44,.18),'red',bev=.05); [e.tube([(s*.28,y-.24+i*.16,z+.08),(s*.50,y-.24+i*.16,z+.20),(s*.58,y-.30+i*.16,z+.42)],.038,'chrome',n=10) for i in range(4)]
     o=e.obj('engine'); autosmooth(o,40); out.append(o)
     return out
-DECO={'bus':bus,'benne':benne,'crane':crane}
+def friteuse(c,b,fb,rb,k,yf,yr,ww,zc):
+    """camion-friteuse : caisson de restauration, bacs d'huile bouillante sur le toit, fourchettes en pare-chocs"""
+    W=c['st'][-1][6]; zb=c['st'][-1][1]; zr=k['zr']; out=[]; r=np.random.default_rng(77); X=1.12; y0,y1=.92,-3.02; zt=2.62
+    q=MB(); q.box((0,(y0+y1)/2,(1.02+zt)/2),(2*X,y0-y1,zt-1.02),'paint',bev=.10)
+    for z,m in((1.10,'metal'),(zt-.04,'metal')): q.box((0,(y0+y1)/2,z),(2*X+.06,y0-y1+.06,.10),m,bev=.02)
+    q.box((0,(y0+y1)/2,1.30),(2*X+.03,y0-y1+.03,.20),'paint2',bev=.01)
+    # comptoir ouvert a droite : on voit la cuisine, le cuisinier et ce qui pend
+    q.box((X-.02,-.95,1.98),(.10,2.30,.86),'black',bev=.01); q.box((X+.03,-.95,2.06),(.02,2.10,.60),'dark',bev=.0)
+    for y in(-2.12,.22): q.box((X+.04,y,1.98),(.09,.08,.94),'chrome',bev=.02)
+    q.box((X+.05,-.95,2.43),(.09,2.42,.07),'chrome',bev=.02); q.box((X+.17,-.95,1.53),(.40,2.46,.07),'chrome',bev=.02); q.box((X+.06,-.95,2.36),(.05,2.1,.05),'bulb',bev=.01)
+    for i in range(12): # auvent raye
+        y=.24-2.42*(i+.5)/12; q.box((X+.36,y,2.40),(.70,2.42/12,.035),'canvas_r' if i%2 else 'canvas_w',R=rot('Y',20),bev=.0); q.cyl((X+.685,y-.10,2.275),(X+.685,y+.10,2.275),.055,'canvas_r' if i%2 else 'canvas_w',n=8)
+    for i,y in enumerate((-.10,-.62,-1.55,-1.95)): # cornets sur le comptoir
+        q.cyl((X+.20,y,1.565),(X+.20,y,1.76),.055,'red' if i%2 else 'paint2',r2=.10,n=14)
+        for j in range(9): a=j*2.4; q.box((X+.20+.05*math.cos(a),y+.05*math.sin(a),1.82+.03*(j%3)),(.026,.026,.20),'fromage',R=rot('X',r.uniform(-14,14))@rot('Y',r.uniform(-14,14)))
+    tete(q,(X-.06,-1.12,2.10),.17,'white'); q.cyl((X-.06,-1.12,2.22),(X-.06,-1.12,2.36),.13,'white',n=16); q.sph((X-.08,-1.12,1.80),(.14,.24,.20),'white',12) # le cuistot, qui se penche
+    for s in(-1,1): q.tube([(X-.06,-1.12+s*.22,1.84),(X+.14,-1.12+s*.30,1.70),(X+.28,-1.12+s*.20,1.62)],.05,'white',n=8)
+    # flanc gauche : enseigne, ardoise, hublot
+    q.box((-X-.03,-.95,1.98),(.05,2.9,.72),'paint2',bev=.02); ecrit(q,'LA FRITEUSE',(-X-.065,-.95,2.08),.44,'yellow',cote(-1),.02); ecrit(q,'CUISSON EN MARCHE',(-X-.065,-.95,1.76),.17,'white',cote(-1))
+    ecrit(q,'LA FRITEUSE',(X+.04,-.95,1.30),.19,'yellow',cote(1)); ecrit(q,'CLIENT BIEN CUIT',(-X-.03,-.95,1.30),.17,'yellow',cote(-1))
+    # arriere : porte, bouteilles de gaz, louche et mains
+    q.box((0,y1-.03,1.86),(1.0,.05,1.30),'metal',bev=.03); q.box((.36,y1-.08,1.80),(.05,.07,.34),'chrome',bev=.02); ecrit(q,'SORTIE DES PLATS',(0,y1-.07,2.28),.12,'red',rot('Z',180))
+    for s in(-1,1): q.lathe([(0,0),(.20,0),(.23,.06),(.23,.74),(.16,.88),(.06,.90),(.06,1.0),(0,1.0)],'red' if s>0 else 'blue',22,c=(s*.82,y1-.22,1.02)); q.box((s*.82,y1-.22,1.38),(.50,.50,.05),'dark',bev=.01); q.box((s*.82,y1-.22,1.70),(.50,.50,.05),'dark',bev=.01)
+    # le toit : deux bacs d'huile bouillante, paniers et clients
+    for yb,sg in((.10,1),(-1.72,-1)):
+        for a,d in(((0,yb+.72,zt+.20),(1.86,.10,.44)),((0,yb-.72,zt+.20),(1.86,.10,.44)),((.90,yb,zt+.20),(.10,1.44,.44)),((-.90,yb,zt+.20),(.10,1.44,.44))): q.box(a,d,'inox',bev=.02)
+        q.box((0,yb,zt+.28),(1.74,1.36,.03),'huile',bev=.0)
+        for _ in range(20): x,y=r.uniform(-.78,.78),r.uniform(-.58,.58); q.sph((x,yb+y,zt+.295),(r.uniform(.03,.09),)*2+(.03,),'huile',8)
+        for _ in range(26): x,y=r.uniform(-.76,.76),r.uniform(-.58,.58); q.box((x,yb+y,zt+.32+r.uniform(0,.06)),(.07,.07,.44),'fromage',R=rot('Z',r.uniform(0,180))@rot('X',r.uniform(30,85)))
+    for x,yb,a in((-.42,.10,-12),(.44,-1.72,10)): # panier a frites grillage, un client dedans
+        R_=rot('Z',a); Z0=zt+.34
+        def P(u,v,w): return Vector((x,yb,Z0))+R_@Vector((u,v,w))
+        for w in(0,.20,.40): q.tube([P(-.30,-.44,w),P(.30,-.44,w),P(.30,.44,w),P(-.30,.44,w)],.018,'chrome',n=6,closed=True)
+        for i in range(6): u=-.30+.12*i; q.tube([P(u,-.44,.40),P(u,-.44,0),P(u,.44,0),P(u,.44,.40)],.011,'chrome',n=5)
+        for i in range(8): v=-.44+.126*i; q.tube([P(-.30,v,.40),P(-.30,v,0),P(.30,v,0),P(.30,v,.40)],.011,'chrome',n=5)
+        s=1 if a>0 else -1; q.tube([P(0,-.44,.40),P(0,-.80,.66),P(0,-1.10,.70)],.035,'dark',n=10)
+        tete(q,tuple(P(.02,.14,.36)),.15,'fromage'); q.sph(P(0,-.10,.18),(.20,.26,.16),'white',12)
+        for d in(-1,1): q.tube([P(d*.16,.02,.24),P(d*.38,.10,.52),P(d*.40,.02,.80)],.045,'peau',n=8); q.sph(P(d*.40,.02,.86),(.05,.05,.07),'peau',8)
+    # cornet geant au-dessus de la cabine
+    q.lathe([(0,0),(.26,0),(.50,.66),(.47,.66),(.24,.05),(0,.05)],'red',28,c=(0,1.62,zr+.03)); ecrit(q,'FRITES',(0,1.62+.41,zr+.40),.20,'yellow',rot('X',-20))
+    for i in range(24): a=i*2.399; rr=.40*math.sqrt((i+.5)/24); q.box((rr*math.cos(a),1.62+rr*math.sin(a),zr+.80+.10*((i*7)%4)/3-.25*rr),(.085,.085,.80),'fromage',R=rot('Y',rr*42*math.cos(a))@rot('X',-rr*42*math.sin(a)))
+    for s in(-1,1): q.tube([(s*.11,1.98,zr+.62),(s*.14,2.10,zr+.92),(s*.13,2.02,zr+1.10)],[.05,.045,.04],'peau',n=8); [q.cyl((s*.13+.03*(j-1),2.02,zr+1.10),(s*.13+.05*(j-1),2.03,zr+1.24),.015,'peau',n=6) for j in range(3)]
+    o=q.obj('benne'); autosmooth(o,40); out.append(o) # meme nom de piece que l'eboueur : la casse la connait
+    # pare-chocs : une rangee de fourchettes geantes, et un gril rougeoyant pour calandre
+    fb.box((0,yf+.12,zb+.16),(2*W+.24,.18,.24),'inox',bev=.05); raye(fb,(0,yf+.225,zb+.16),W*1.7,.15,'yellow','red',n=12)
+    for i in range(5):
+        x=(i-2)/2*(W-.10); R_=rot('Z',-(i-2)*5); O=Vector((x,yf+.16,zb+.12))
+        P=lambda u,v,w:O+R_@Vector((u,v,w))
+        fb.tube([P(0,0,0),P(0,.20,-.04),P(0,.36,.02)],[.045,.05,.075],'chrome',n=10); fb.box(P(0,.40,.03),(.30,.09,.05),'chrome',bev=.02,R=R_)
+        for j in range(4): u=-.12+.08*j; fb.tube([P(u,.40,.03),P(u,.62,.06),P(u,.86,.16)],[.022,.020,.004],'chrome',n=8)
+    fb.box((0,yf+.04,1.02),(1.50,.06,.46),'black',bev=.02); fb.box((0,yf+.06,1.02),(1.40,.02,.38),'plaque_r',bev=.0)
+    for i in range(12): x=-.66+.12*i; fb.cyl((x,yf+.12,.80),(x,yf+.12,1.24),.022,'dark',n=8)
+    fb.box((0,yf+.12,.79),(1.52,.07,.06),'chrome',bev=.02); fb.box((0,yf+.12,1.25),(1.52,.07,.06),'chrome',bev=.02)
+    for x,y in((-.34,.10),(.28,-.02)): fb.tube([(x-.14,yf+.17,1.02+y),(x,yf+.19,1.06+y),(x+.16,yf+.17,1.0+y)],[.05,.06,.05],'chair',n=10) # deux saucisses, ou presque
+    # cheminees de cuisine
+    for s in(-1,1): b.tube([(s*1.03,1.02,.9),(s*1.05,1.02,2.80)],.075,'chrome',n=14); b.lathe([(.10,0),(.17,.05),(.17,.09),(.02,.20),(0,.20)],'chrome',18,c=(s*1.05,1.02,2.84))
+    for s in(-1,1): b.lathe([(0,-.42),(.20,-.42),(.23,-.36),(.23,.36),(.20,.42),(0,.42)],'fromage',22,'Y',c=(s*.98,.10,.62)); b.box((s*1.0,-.62,.62),(.40,.42,.36),'dark',bev=.03)
+    return out
+DECO={'bus':bus,'benne':benne,'crane':crane,'friteuse':friteuse}

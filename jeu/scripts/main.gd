@@ -32,7 +32,7 @@ func _ready() -> void:
 	if G.course >= 0: menu.load_n = TOURNEE.course().nom
 	menu.choose.connect(_choose); RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
 	await get_tree().process_frame
-	world = load("res://scripts/ville.gd").new() if G.cfg.circuit == 1 else World.new(); fx = Fx.new(); fx.world = world; world.fx = fx
+	world = G.monde(); fx = Fx.new(); fx.world = world; world.fx = fx
 	var holder := Node3D.new(); holder.name = "Jeu"; holder.process_mode = Node.PROCESS_MODE_PAUSABLE; add_child(holder); holder.add_child(world); holder.add_child(fx)
 	await world.build(_progress)
 	crowd = Crowd.new(); crowd.world = world; crowd.fx = fx; game = Game.new(); game.world = world; game.fx = fx; game.crowd = crowd; game.rig = rig; crowd.game = game; world.game = game; rig.game = game
